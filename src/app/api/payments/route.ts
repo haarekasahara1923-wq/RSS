@@ -23,6 +23,7 @@ export async function GET(req: NextRequest) {
         const sp = new URL(req.url).searchParams
         const from = sp.get('from')
         const to = sp.get('to')
+        const order = sp.get('order') === 'asc' ? 'asc' : 'desc'
         const where: any = { tenantId: user!.tenantId }
         if (from || to) {
             where.createdAt = {}
@@ -31,8 +32,26 @@ export async function GET(req: NextRequest) {
         }
         const payments = await prisma.payment.findMany({
             where,
-            include: { student: { select: { fullName: true } } },
-            orderBy: { createdAt: 'desc' }
+            include: {
+                student: {
+                    select: {
+                        id: true,
+                        fullName: true,
+                        scholarNo: true,
+                        studentId: true,
+                        fatherName: true,
+                        phone: true,
+                        parentPhone: true,
+                        course: { select: { name: true } },
+                    }
+                },
+                fee: {
+                    select: {
+                        notes: true,
+                    }
+                }
+            },
+            orderBy: { createdAt: order }
         })
 
         const data = payments.map(p => ({

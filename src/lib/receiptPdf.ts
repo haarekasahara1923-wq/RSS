@@ -36,13 +36,23 @@ export interface ReceiptOptions {
   win?: Window | null
 }
 
-/**
- * Universal A4 Duplicate Receipt Generator
- * Renders BOTH Office Copy (top) and Parent Copy (bottom) on a SINGLE A4 Page.
- * Uses 14px bold typography and includes full details for all siblings in collective receipts.
- */
-export function generateReceiptPDF(opts: ReceiptOptions) {
-  const { receipt, student, tenant, installmentLabel = 'Fee Installment', distributions, isCollective, win: providedWin } = opts
+export interface BulkReceiptItem {
+  receipt: any
+  student: any
+  installmentLabel?: string
+  distributions?: any[]
+  isCollective?: boolean
+}
+
+export interface BulkReceiptsOptions {
+  receipts: BulkReceiptItem[]
+  tenant: any
+  dateRangeLabel?: string
+  win?: Window | null
+}
+
+function buildReceiptPageMarkup(opts: Omit<ReceiptOptions, 'win'> & { isBulk?: boolean }): string {
+  const { receipt, student, tenant, installmentLabel = 'Fee Installment', distributions, isCollective, isBulk } = opts
   const schoolName = tenant?.name || process.env.NEXT_PUBLIC_SCHOOL_NAME || 'RSS Public School'
   const schoolAddress = tenant?.address || process.env.NEXT_PUBLIC_SCHOOL_ADDRESS || 'Ayodhya Nagari, AB Road, Gol Pahadiya, Lashkar, Gwalior (MP)'
   const schoolPhone = tenant?.phone || process.env.NEXT_PUBLIC_SCHOOL_PHONE || '917489315077'
@@ -223,12 +233,17 @@ export function generateReceiptPDF(opts: ReceiptOptions) {
     `
   }
 
-  const html = `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8"/>
-<title>Fee Receipt – ${receipt.receiptNo || 'N/A'}</title>
-<style>
+  return `
+<div class="a4-container${isBulk ? ' bulk-page' : ''}">
+  ${renderReceiptCard('OFFICE COPY')}
+  <div class="cut-line">
+    <span>✂ - - - - - - - - - - - - - - - - - - - - - - - - Cut Along This Line - - - - - - - - - - - - - - - - - - - - - - - - ✂</span>
+  </div>
+  ${renderReceiptCard('PARENT COPY')}
+</div>`
+}
+
+const RECEIPT_BASE_CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap');
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{background:#f1f5f9;font-family:'Inter',-apple-system,sans-serif;color:#0f172a;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -236,19 +251,23 @@ html,body{background:#f1f5f9;font-family:'Inter',-apple-system,sans-serif;color:
 .no-print {
   background:#1e293b;
   color:#fff;
-  padding:8px 16px;
+  padding:10px 16px;
   display:flex;
   align-items:center;
   justify-content:center;
+  flex-wrap:wrap;
   gap:16px;
   font-size:13px;
   box-shadow:0 2px 8px rgba(0,0,0,0.2);
+  position:sticky;
+  top:0;
+  z-index:100;
 }
 .no-print button {
   background:#10b981;
   color:#fff;
   border:none;
-  padding:6px 18px;
+  padding:7px 18px;
   border-radius:6px;
   font-size:13px;
   font-weight:700;
@@ -264,7 +283,7 @@ html,body{background:#f1f5f9;font-family:'Inter',-apple-system,sans-serif;color:
   max-width:200mm;
   height:285mm;
   max-height:285mm;
-  margin:6px auto;
+  margin:10px auto;
   background:#fff;
   padding:0;
   box-sizing:border-box;
@@ -278,6 +297,16 @@ html,body{background:#f1f5f9;font-family:'Inter',-apple-system,sans-serif;color:
   page-break-after:avoid;
   break-after:avoid;
 }
+.a4-container.bulk-page{
+  page-break-after:always;
+  break-after:page;
+}
+.a4-container.bulk-page:last-child{
+  page-break-after:auto;
+  break-after:auto;
+}`
+
+const RECEIPT_CARD_CSS = `
 .receipt-card{
   border:1.5px solid #334155;
   border-radius:6px;
@@ -477,6 +506,14 @@ html,body{background:#f1f5f9;font-family:'Inter',-apple-system,sans-serif;color:
     break-before:avoid !important;
     overflow:hidden !important;
   }
+  .a4-container.bulk-page{
+    page-break-after:always !important;
+    break-after:page !important;
+  }
+  .a4-container.bulk-page:last-child{
+    page-break-after:auto !important;
+    break-after:auto !important;
+  }
   .receipt-card{
     height:137mm !important;
     max-height:137mm !important;
@@ -499,30 +536,9 @@ html,body{background:#f1f5f9;font-family:'Inter',-apple-system,sans-serif;color:
     box-sizing:border-box !important;
   }
 }
-</style>
-</head>
-<body>
-<div class="no-print">
-  <span><strong>Single A4 Page:</strong> Office Copy (top) + Parent Copy (bottom)</span>
-  <button onclick="window.print()">🖨️ Print / Save as PDF</button>
-</div>
-<div class="a4-container">
-  ${renderReceiptCard('OFFICE COPY')}
-  <div class="cut-line">
-    <span>✂ - - - - - - - - - - - - - - - - - - - - - - - - Cut Along This Line - - - - - - - - - - - - - - - - - - - - - - - - ✂</span>
-  </div>
-  ${renderReceiptCard('PARENT COPY')}
-</div>
-<script>
-window.onload = function() {
-  setTimeout(function() {
-    window.print();
-  }, 400);
-};
-</script>
-</body>
-</html>`
+`
 
+function openReceiptPrintWindow(html: string, providedWin?: Window | null) {
   if (providedWin) {
     providedWin.document.open()
     providedWin.document.write(html)
@@ -537,4 +553,98 @@ window.onload = function() {
     win.document.write(html)
     win.document.close()
   }
+}
+
+/**
+ * Universal A4 Duplicate Receipt Generator
+ * Renders BOTH Office Copy (top) and Parent Copy (bottom) on a SINGLE A4 Page.
+ */
+export function generateReceiptPDF(opts: ReceiptOptions) {
+  const { receipt, win: providedWin } = opts
+  const pageMarkup = buildReceiptPageMarkup({ ...opts, isBulk: false })
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<title>Fee Receipt – ${receipt.receiptNo || 'N/A'}</title>
+<style>
+${RECEIPT_BASE_CSS}
+${RECEIPT_CARD_CSS}
+</style>
+</head>
+<body>
+<div class="no-print">
+  <span><strong>Single A4 Page:</strong> Office Copy (top) + Parent Copy (bottom)</span>
+  <button onclick="window.print()">🖨️ Print / Save as PDF</button>
+</div>
+${pageMarkup}
+<script>
+window.onload = function() {
+  setTimeout(function() {
+    window.print();
+  }, 400);
+};
+</script>
+</body>
+</html>`
+  openReceiptPrintWindow(html, providedWin)
+}
+
+/**
+ * Bulk A4 Duplicate Receipt Generator
+ * Renders every receipt on its own A4 page (Office Copy top + Parent Copy bottom)
+ * so Super Admin can print or save all receipts as a single multi-page PDF.
+ */
+export function generateBulkReceiptsPDF(opts: BulkReceiptsOptions) {
+  const { receipts, tenant, dateRangeLabel, win: providedWin } = opts
+  const pagesMarkup = receipts
+    .map(item =>
+      buildReceiptPageMarkup({
+        receipt: item.receipt,
+        student: item.student,
+        tenant,
+        installmentLabel: item.installmentLabel,
+        distributions: item.distributions,
+        isCollective: item.isCollective,
+        isBulk: true,
+      })
+    )
+    .join('\n')
+
+  const bulkPrintOverride = `
+@media print {
+  html, body {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+}`
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<title>All Fee Receipts (${receipts.length})${dateRangeLabel ? ` – ${dateRangeLabel}` : ''}</title>
+<style>
+${RECEIPT_BASE_CSS}
+${RECEIPT_CARD_CSS}
+${bulkPrintOverride}
+</style>
+</head>
+<body>
+<div class="no-print">
+  <span><strong>Total ${receipts.length} Fee Receipt${receipts.length === 1 ? '' : 's'}</strong>${dateRangeLabel ? ` (${dateRangeLabel})` : ''} • Upper Half: Office Copy &amp; Lower Half: Parent Copy</span>
+  <button onclick="window.print()">🖨️ Print / Save All as PDF (${receipts.length} Pages)</button>
+</div>
+${pagesMarkup}
+<script>
+window.onload = function() {
+  setTimeout(function() {
+    window.print();
+  }, 600);
+};
+</script>
+</body>
+</html>`
+  openReceiptPrintWindow(html, providedWin)
 }
