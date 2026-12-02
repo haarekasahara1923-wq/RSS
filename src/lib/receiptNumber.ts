@@ -30,14 +30,33 @@ export async function getNextReceiptNumber(
     select: { receiptNo: true },
   })
 
-  let maxNum = 0
+  // Extract the sequential receipt number from segment 3 (REC-YYYY-NNNN or REC-YYYY-NNNN-<scholarNo>).
+  // Never use the last hyphen segment because collective sibling receipts append "-<scholarNo>".
+  const seqSet = new Set<number>()
+  const seqRegex = new RegExp(`^REC-${currentYear}-(\\d+)`)
   for (const p of existingPayments) {
-    if (p.receiptNo) {
-      const parts = p.receiptNo.split('-')
-      const num = parseInt(parts[parts.length - 1], 10)
-      if (!isNaN(num) && num > maxNum) {
-        maxNum = num
+    if (!p.receiptNo) continue
+    const match = p.receiptNo.match(seqRegex)
+    if (match) {
+      const num = parseInt(match[1], 10)
+      if (!isNaN(num) && num > 0) {
+        seqSet.add(num)
       }
+    }
+  }
+
+  const sortedNums = Array.from(seqSet).sort((a, b) => a - b)
+  let maxNum = 0
+  for (const n of sortedNums) {
+    if (maxNum === 0) {
+      // Ignore any anomalous high outlier (e.g. scholar-number-derived 26003) as a sequence start
+      if (n >= 20000) continue
+      maxNum = n
+    } else if (n - maxNum <= 500) {
+      maxNum = n
+    } else {
+      // Stop before an anomalous jump (e.g. 1012 -> 26003) caused by legacy last-segment parsing
+      break
     }
   }
 
@@ -48,6 +67,10 @@ export async function getNextReceiptNumber(
   } else {
     // Tenant 2 (RSS Public School): Start at 1 (0001) - continue existing sequence undisturbed
     nextNum = maxNum >= 1 ? maxNum + 1 : 1
+  }
+
+  while (seqSet.has(nextNum)) {
+    nextNum++
   }
 
   return `${prefix}${nextNum.toString().padStart(4, '0')}`
