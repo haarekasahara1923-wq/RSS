@@ -184,6 +184,14 @@ export default function DashboardExamTimetable() {
   const [viewEvent, setViewEvent] = useState<any>(null)
   const [showForm, setShowForm] = useState(false)
 
+  // Edit generated timetable state
+  const [editingEventId, setEditingEventId] = useState<string | null>(null)
+  const [editExamName, setEditExamName] = useState('')
+  const [editStartDate, setEditStartDate] = useState('')
+  const [editEndDate, setEditEndDate] = useState('')
+  const [editRows, setEditRows] = useState<TimeTableRow[]>([])
+  const [savingEdit, setSavingEdit] = useState(false)
+
   // Filters
   const [filterCourse, setFilterCourse] = useState('')
 
@@ -268,6 +276,63 @@ export default function DashboardExamTimetable() {
       showToast('❌ Network error. Please try again.')
     }
     setLoading(false)
+  }
+
+  const startEditing = (ev: any) => {
+    setViewEvent(ev)
+    setEditingEventId(ev.id)
+    setEditExamName(ev.examName || '')
+    setEditStartDate(ev.startDate ? new Date(ev.startDate).toISOString().slice(0, 10) : '')
+    setEditEndDate(ev.endDate ? new Date(ev.endDate).toISOString().slice(0, 10) : '')
+    const existingRows: TimeTableRow[] = Array.isArray(ev.timeTable)
+      ? ev.timeTable.map((t: any) => ({
+          date: t.date ? String(t.date).slice(0, 10) : '',
+          subject: t.subject || '',
+          startTime: t.startTime || '09:00',
+          endTime: t.endTime || '12:00',
+          duration: t.duration || computeDuration(t.startTime || '09:00', t.endTime || '12:00') || '3h',
+        }))
+      : []
+    setEditRows(existingRows)
+  }
+
+  const cancelEditing = () => {
+    setEditingEventId(null)
+    setEditRows([])
+  }
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editingEventId) return
+    if (editRows.length === 0) {
+      showToast('⚠️ Please keep at least one subject in the timetable')
+      return
+    }
+    setSavingEdit(true)
+    try {
+      const res = await fetch(`/api/exam-timetable/${editingEventId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify({
+          examName: editExamName,
+          startDate: editStartDate,
+          endDate: editEndDate,
+          timeTable: editRows,
+        }),
+      })
+      const d = await res.json()
+      if (d.success) {
+        showToast('✅ Exam Time Table updated & saved successfully!')
+        setEditingEventId(null)
+        if (d.data) setViewEvent(d.data)
+        fetchEvents()
+      } else {
+        showToast('❌ ' + (d.error || 'Failed to update timetable'))
+      }
+    } catch {
+      showToast('❌ Network error while saving timetable')
+    }
+    setSavingEdit(false)
   }
 
   const handleDelete = async (id: string, name: string) => {
@@ -592,6 +657,25 @@ export default function DashboardExamTimetable() {
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                       <button
+                        onClick={() => startEditing(ev)}
+                        style={{
+                          background: editingEventId === ev.id ? '#f59e0b' : 'rgba(245,158,11,0.14)',
+                          border: '1px solid rgba(245,158,11,0.4)',
+                          color: editingEventId === ev.id ? 'white' : '#fbbf24',
+                          borderRadius: '10px',
+                          padding: '8px 14px',
+                          fontSize: '12px',
+                          fontWeight: '700',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '5px'
+                        }}
+                      >
+                        ✏️ Edit
+                      </button>
+
+                      <button
                         onClick={() => generateTimeTablePDF(ev, tenant)}
                         style={{
                           background: 'linear-gradient(135deg, #1e3a8a, #2563eb)',
@@ -662,11 +746,118 @@ export default function DashboardExamTimetable() {
                     </div>
                   </div>
 
-                  {/* Expanded Table Schedule View */}
+                  {/* Expanded Table Schedule View / Edit Mode */}
                   {isExpanded && (
                     <div style={{ borderTop: '1px solid var(--border)', background: 'var(--surface)', padding: '16px 20px' }}>
-                      <div style={{ fontSize: '12px', fontWeight: '800', color: '#a78bfa', textTransform: 'uppercase', marginBottom: '10px', letterSpacing: '0.5px' }}>
-                        Examination Schedule ({tt.length} Papers)
+                      {editingEventId === ev.id ? (
+                        <form onSubmit={handleSaveEdit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                            <div style={{ fontSize: '13px', fontWeight: '800', color: '#fbbf24', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                              ✏️ Edit Generated Time Table — {ev.course?.name}
+                            </div>
+                            <div style={{ display: 'flex', gap: '8px' }}>
+                              <button
+                                type="button"
+                                onClick={cancelEditing}
+                                disabled={savingEdit}
+                                style={{
+                                  background: 'var(--surface-2)',
+                                  border: '1px solid var(--border)',
+                                  color: 'var(--text-primary)',
+                                  borderRadius: '8px',
+                                  padding: '7px 14px',
+                                  fontSize: '12px',
+                                  fontWeight: '700',
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="submit"
+                                disabled={savingEdit}
+                                style={{
+                                  background: 'linear-gradient(135deg, #10b981, #059669)',
+                                  border: 'none',
+                                  color: 'white',
+                                  borderRadius: '8px',
+                                  padding: '7px 16px',
+                                  fontSize: '12px',
+                                  fontWeight: '800',
+                                  cursor: savingEdit ? 'not-allowed' : 'pointer',
+                                  opacity: savingEdit ? 0.7 : 1
+                                }}
+                              >
+                                {savingEdit ? '⏳ Saving...' : '💾 Save Changes'}
+                              </button>
+                            </div>
+                          </div>
+
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
+                            <div>
+                              <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', display: 'block', marginBottom: '4px' }}>Exam Name *</label>
+                              <input
+                                type="text"
+                                value={editExamName}
+                                onChange={e => setEditExamName(e.target.value)}
+                                className="input"
+                                style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', fontSize: '13px' }}
+                                required
+                              />
+                            </div>
+                            <div>
+                              <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', display: 'block', marginBottom: '4px' }}>Start Date *</label>
+                              <DateInput
+                                value={editStartDate}
+                                onChange={e => setEditStartDate(e.target.value)}
+                                className="input"
+                                style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', fontSize: '13px' }}
+                                required
+                              />
+                            </div>
+                            <div>
+                              <label style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', display: 'block', marginBottom: '4px' }}>End Date *</label>
+                              <DateInput
+                                value={editEndDate}
+                                onChange={e => setEditEndDate(e.target.value)}
+                                className="input"
+                                style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', fontSize: '13px' }}
+                                required
+                              />
+                            </div>
+                          </div>
+
+                          <SubjectScheduleBuilder
+                            rows={editRows}
+                            onChange={setEditRows}
+                            availableSubjects={getGroupSubjects(courses, [ev.courseId])}
+                            computeDuration={computeDuration}
+                            autoPrefill={false}
+                            title="📝 Edit Subjects & Sequence"
+                            subtitle="Drag ⋮⋮ handle (or use ▲ / ▼) to reorder subjects, fix dates/times, then click Save Changes."
+                          />
+                        </form>
+                      ) : (
+                        <>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+                        <div style={{ fontSize: '12px', fontWeight: '800', color: '#a78bfa', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                          Examination Schedule ({tt.length} Papers)
+                        </div>
+                        <button
+                          onClick={() => startEditing(ev)}
+                          style={{
+                            background: 'rgba(245,158,11,0.14)',
+                            border: '1px solid rgba(245,158,11,0.35)',
+                            color: '#fbbf24',
+                            borderRadius: '8px',
+                            padding: '5px 12px',
+                            fontSize: '11px',
+                            fontWeight: '700',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          ✏️ Edit Timetable
+                        </button>
                       </div>
                       {tt.length === 0 ? (
                         <div style={{ color: 'var(--text-muted)', fontSize: '13px' }}>No subjects added in this timetable.</div>
@@ -699,6 +890,8 @@ export default function DashboardExamTimetable() {
                             </tbody>
                           </table>
                         </div>
+                      )}
+                        </>
                       )}
                     </div>
                   )}

@@ -35,15 +35,33 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   try {
     const { id } = await params
     const body = await req.json()
-    const { timeTable } = body
+    const { timeTable, examName, startDate, endDate } = body
 
     if (!Array.isArray(timeTable)) {
       return NextResponse.json({ error: 'Invalid timetable data' }, { status: 400 })
     }
 
+    const updateData: any = { timeTable }
+    if (typeof examName === 'string' && examName.trim()) {
+      updateData.examName = examName.trim()
+    }
+    if (startDate) {
+      const parsedStart = new Date(startDate)
+      if (!Number.isNaN(parsedStart.getTime())) updateData.startDate = parsedStart
+    }
+    if (endDate) {
+      const parsedEnd = new Date(endDate)
+      if (!Number.isNaN(parsedEnd.getTime())) updateData.endDate = parsedEnd
+    }
+
     const updated = await prisma.admitCardEvent.update({
       where: { id, tenantId: user!.tenantId },
-      data: { timeTable },
+      data: updateData,
+      include: {
+        course: { select: { name: true } },
+        batch: { select: { name: true } },
+        _count: { select: { admitCards: true } },
+      },
     })
 
     return NextResponse.json({ success: true, data: updated })

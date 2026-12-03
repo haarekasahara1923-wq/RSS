@@ -289,6 +289,11 @@ function DashboardAdmitCardsContent() {
   const [formStudentCount, setFormStudentCount] = useState<number | null>(null)
   const [generating, setGenerating] = useState(false)
 
+  // Inline Edit Attached Timetable State
+  const [editingAttachedTT, setEditingAttachedTT] = useState(false)
+  const [editAttachedRows, setEditAttachedRows] = useState<TimeTableRow[]>([])
+  const [savingAttachedTT, setSavingAttachedTT] = useState(false)
+
   // Filters
   const [filterCourse, setFilterCourse] = useState('')
   const [filterBatch, setFilterBatch] = useState('')
@@ -403,6 +408,7 @@ function DashboardAdmitCardsContent() {
 
   const openEvent = async (e: any) => {
     setViewEvent(e)
+    setEditingAttachedTT(false)
     setModalLoading(true)
     try {
       const res = await fetch(`/api/admit-cards/${e.id}`, { headers })
@@ -994,14 +1000,114 @@ function DashboardAdmitCardsContent() {
               ) : (
                 <>
                   {/* Attached Exam Timetable Banner */}
-                  {Array.isArray(eventDetails.timeTable) && eventDetails.timeTable.length > 0 && (
+                  {Array.isArray(eventDetails.timeTable) && (eventDetails.timeTable.length > 0 || editingAttachedTT) && (
                     <div style={{ background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: '14px', padding: '14px 16px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
                         <div style={{ fontSize: '12px', fontWeight: '800', color: '#fbbf24', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                           📋 Attached Exam Timetable (Printed below each student's admit card)
                         </div>
-                        <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{eventDetails.timeTable.length} Subjects</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{eventDetails.timeTable.length} Subjects</span>
+                          {!editingAttachedTT ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditAttachedRows(
+                                  (eventDetails.timeTable || []).map((t: any) => ({
+                                    date: t.date ? String(t.date).slice(0, 10) : '',
+                                    subject: t.subject || '',
+                                    startTime: t.startTime || '09:00',
+                                    endTime: t.endTime || '12:00',
+                                    duration: t.duration || computeDuration(t.startTime || '09:00', t.endTime || '12:00') || '3h',
+                                  }))
+                                )
+                                setEditingAttachedTT(true)
+                              }}
+                              style={{
+                                background: 'rgba(245,158,11,0.14)',
+                                border: '1px solid rgba(245,158,11,0.35)',
+                                color: '#fbbf24',
+                                borderRadius: '8px',
+                                padding: '4px 10px',
+                                fontSize: '11px',
+                                fontWeight: '700',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              ✏️ Edit &amp; Save
+                            </button>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setEditingAttachedTT(false)}
+                                disabled={savingAttachedTT}
+                                style={{
+                                  background: 'var(--surface)',
+                                  border: '1px solid var(--border)',
+                                  color: 'var(--text-primary)',
+                                  borderRadius: '8px',
+                                  padding: '4px 10px',
+                                  fontSize: '11px',
+                                  fontWeight: '700',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                disabled={savingAttachedTT}
+                                onClick={async () => {
+                                  setSavingAttachedTT(true)
+                                  try {
+                                    const res = await fetch(`/api/exam-timetable/${eventDetails.id}`, {
+                                      method: 'PATCH',
+                                      headers: { 'Content-Type': 'application/json', ...headers },
+                                      body: JSON.stringify({ timeTable: editAttachedRows }),
+                                    })
+                                    const d = await res.json()
+                                    if (d.success) {
+                                      setEventDetails((prev: any) => ({ ...prev, timeTable: editAttachedRows }))
+                                      setEditingAttachedTT(false)
+                                      showToast('✅ Attached timetable updated & saved!')
+                                      fetchData()
+                                    } else {
+                                      showToast('❌ ' + (d.error || 'Failed to save timetable'))
+                                    }
+                                  } catch {
+                                    showToast('❌ Network error while saving timetable')
+                                  }
+                                  setSavingAttachedTT(false)
+                                }}
+                                style={{
+                                  background: 'linear-gradient(135deg, #10b981, #059669)',
+                                  border: 'none',
+                                  color: 'white',
+                                  borderRadius: '8px',
+                                  padding: '4px 12px',
+                                  fontSize: '11px',
+                                  fontWeight: '800',
+                                  cursor: savingAttachedTT ? 'not-allowed' : 'pointer',
+                                }}
+                              >
+                                {savingAttachedTT ? '⏳ Saving...' : '💾 Save Timetable'}
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </div>
+                      {editingAttachedTT ? (
+                        <SubjectScheduleBuilder
+                          rows={editAttachedRows}
+                          onChange={setEditAttachedRows}
+                          availableSubjects={getGroupSubjects(courses, [eventDetails.courseId])}
+                          computeDuration={computeDuration}
+                          autoPrefill={false}
+                          title="📝 Edit Attached Subjects & Sequence"
+                          subtitle="Drag ⋮⋮ handle (or use ▲ / ▼) to reorder subjects, fix dates/times, then click Save Timetable."
+                        />
+                      ) : (
                       <div style={{ overflowX: 'auto' }}>
                         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
                           <thead>
@@ -1024,6 +1130,7 @@ function DashboardAdmitCardsContent() {
                           </tbody>
                         </table>
                       </div>
+                      )}
                     </div>
                   )}
 
