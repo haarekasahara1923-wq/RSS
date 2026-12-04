@@ -4,6 +4,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useRouter } from 'next/navigation'
 import Script from 'next/script'
 import DateInput from '@/components/DateInput'
+import CameraCaptureModal from '@/components/CameraCaptureModal'
 
 const Field = ({ label, children }: { label: string; children: React.ReactNode }) => (
     <div>
@@ -89,6 +90,7 @@ export default function AddStudentPage() {
         bankName: '', bankAccountNo: '', ifsc: '', subjectGroup: '', photo: '',
         aadhaarFront: '', aadhaarBack: '', samagraIdDoc: '', aparIdDoc: '', penIdDoc: '', bankPassbook: ''
     })
+    const [cameraTarget, setCameraTarget] = useState<{ field: string; maxSize: number; title: string } | null>(null)
 
     const checkScholarDuplicate = async (scholarNoVal: string) => {
         const val = scholarNoVal?.trim()
@@ -121,12 +123,13 @@ export default function AddStudentPage() {
     }
 
     const handleDocUpload = (field: string, type: 'Camera' | 'Gallery') => {
+        if (type === 'Camera') {
+            setCameraTarget({ field, maxSize: 800, title: '📷 Capture Document Photo' })
+            return
+        }
         const input = document.createElement('input');
         input.type = 'file';
         input.accept = 'image/*';
-        if (type === 'Camera') {
-            input.capture = 'environment';
-        }
         input.onchange = (ev: any) => {
             const file = ev.target.files[0];
             if (file) {
@@ -330,54 +333,56 @@ export default function AddStudentPage() {
                                     </div>
                                 )}
                                 <div>
-                                    <select 
-                                        className="input" 
-                                        style={{ width: 'auto', minWidth: '150px' }}
-                                        onChange={e => {
-                                            const type = e.target.value;
-                                            e.target.value = '';
-                                            if (!type) return;
-                                            
-                                            const input = document.createElement('input');
-                                            input.type = 'file';
-                                            input.accept = 'image/*';
-                                            if (type === 'Camera') {
-                                                input.capture = 'environment';
-                                            }
-                                            input.onchange = (ev: any) => {
-                                                const file = ev.target.files[0];
-                                                if (file) {
-                                                    const reader = new FileReader();
-                                                    reader.onload = (re: any) => {
-                                                        const img = new Image();
-                                                        img.onload = () => {
-                                                            const canvas = document.createElement('canvas');
-                                                            const ctx = canvas.getContext('2d');
-                                                            const maxSize = 300;
-                                                            let w = img.width;
-                                                            let h = img.height;
-                                                            if (w > h) {
-                                                                if (w > maxSize) { h *= maxSize / w; w = maxSize; }
-                                                            } else {
-                                                                if (h > maxSize) { w *= maxSize / h; h = maxSize; }
-                                                            }
-                                                            canvas.width = w;
-                                                            canvas.height = h;
-                                                            ctx?.drawImage(img, 0, 0, w, h);
-                                                            setForm({...form, photo: canvas.toDataURL('image/jpeg', 0.8)});
+                                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                                        <button
+                                            type="button"
+                                            onClick={() => setCameraTarget({ field: 'photo', maxSize: 300, title: '📷 Capture Student Photo' })}
+                                            className="btn btn-secondary"
+                                            style={{ fontSize: '12px', padding: '7px 12px', display: 'flex', alignItems: 'center', gap: '5px' }}
+                                        >
+                                            📷 Take Photo (Camera)
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                const input = document.createElement('input');
+                                                input.type = 'file';
+                                                input.accept = 'image/*';
+                                                input.onchange = (ev: any) => {
+                                                    const file = ev.target.files[0];
+                                                    if (file) {
+                                                        const reader = new FileReader();
+                                                        reader.onload = (re: any) => {
+                                                            const img = new Image();
+                                                            img.onload = () => {
+                                                                const canvas = document.createElement('canvas');
+                                                                const ctx = canvas.getContext('2d');
+                                                                const maxSize = 300;
+                                                                let w = img.width;
+                                                                let h = img.height;
+                                                                if (w > h) {
+                                                                    if (w > maxSize) { h *= maxSize / w; w = maxSize; }
+                                                                } else {
+                                                                    if (h > maxSize) { w *= maxSize / h; h = maxSize; }
+                                                                }
+                                                                canvas.width = w;
+                                                                canvas.height = h;
+                                                                ctx?.drawImage(img, 0, 0, w, h);
+                                                                setForm(prev => ({...prev, photo: canvas.toDataURL('image/jpeg', 0.8)}));
+                                                            };
+                                                            img.src = re.target.result;
                                                         };
-                                                        img.src = re.target.result;
-                                                    };
-                                                    reader.readAsDataURL(file);
-                                                }
-                                            };
-                                            input.click();
-                                        }}
-                                    >
-                                        <option value="">Upload Photo</option>
-                                        <option value="Camera">📷 Take Photo (Camera)</option>
-                                        <option value="Gallery">📁 Upload from Gallery</option>
-                                    </select>
+                                                        reader.readAsDataURL(file);
+                                                    }
+                                                };
+                                                input.click();
+                                            }}
+                                            className="btn btn-secondary"
+                                            style={{ fontSize: '12px', padding: '7px 12px', display: 'flex', alignItems: 'center', gap: '5px' }}
+                                        >
+                                            📁 Upload from Gallery
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
                         </Field>
@@ -843,6 +848,18 @@ export default function AddStudentPage() {
                     
                 </div>
             </div>
+
+            <CameraCaptureModal
+                open={!!cameraTarget}
+                onClose={() => setCameraTarget(null)}
+                onCapture={(dataUrl) => {
+                    if (cameraTarget) {
+                        setForm(prev => ({ ...prev, [cameraTarget.field]: dataUrl }))
+                    }
+                }}
+                maxSize={cameraTarget?.maxSize || 300}
+                title={cameraTarget?.title || '📷 Take Photo (Camera)'}
+            />
         </div>
     )
 }

@@ -6,6 +6,7 @@ import Link from 'next/link'
 import Script from 'next/script'
 import { formatDate, formatCurrency, convertDateToWords, cleanGovtId } from '@/lib/utils'
 import { StudentIdCard } from '@/components/StudentIdCard'
+import CameraCaptureModal from '@/components/CameraCaptureModal'
 
 interface Student {
     id: string
@@ -71,14 +72,16 @@ export default function StudentsPage() {
     const [editForm, setEditForm] = useState<any>({})
     const [actionLoading, setActionLoading] = useState(false)
     const [showIdCardModal, setShowIdCardModal] = useState(false)
+    const [cameraOpen, setCameraOpen] = useState(false)
 
     const handleEditPhotoUpload = (type: 'Camera' | 'Gallery') => {
+        if (type === 'Camera') {
+            setCameraOpen(true)
+            return
+        }
         const input = document.createElement('input')
         input.type = 'file'
         input.accept = 'image/*'
-        if (type === 'Camera') {
-            input.capture = 'environment'
-        }
         input.onchange = (ev: any) => {
             const file = ev.target.files?.[0]
             if (!file) return
@@ -2246,20 +2249,24 @@ export default function StudentsPage() {
                                         )}
                                         <div>
                                             <label className="label" style={{ marginBottom: '6px', display: 'block' }}>Student Photo (Admit Card, ID Card &amp; Admission Form)</label>
-                                            <select
-                                                className="input"
-                                                style={{ width: 'auto', minWidth: '180px' }}
-                                                onChange={e => {
-                                                    const type = e.target.value as 'Camera' | 'Gallery' | ''
-                                                    e.target.value = ''
-                                                    if (!type) return
-                                                    handleEditPhotoUpload(type)
-                                                }}
-                                            >
-                                                <option value="">Upload / Change Photo</option>
-                                                <option value="Camera">📷 Take Photo (Camera)</option>
-                                                <option value="Gallery">📁 Upload from Gallery</option>
-                                            </select>
+                                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleEditPhotoUpload('Camera')}
+                                                    className="btn btn-secondary"
+                                                    style={{ fontSize: '12px', padding: '7px 12px', display: 'flex', alignItems: 'center', gap: '5px' }}
+                                                >
+                                                    📷 Take Photo (Camera)
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleEditPhotoUpload('Gallery')}
+                                                    className="btn btn-secondary"
+                                                    style={{ fontSize: '12px', padding: '7px 12px', display: 'flex', alignItems: 'center', gap: '5px' }}
+                                                >
+                                                    📁 Upload from Gallery
+                                                </button>
+                                            </div>
                                         </div>
                                     </div>
                                     <div><label className="label">Scholar No.</label><input className="input" value={editForm.scholarNo || ''} onChange={e => setEditForm({...editForm, scholarNo: e.target.value})} /></div>
@@ -2776,6 +2783,15 @@ export default function StudentsPage() {
                     </div>
                 </div>
             )}
+
+            {/* Live Camera Capture Modal */}
+            <CameraCaptureModal
+                open={cameraOpen}
+                onClose={() => setCameraOpen(false)}
+                onCapture={(dataUrl) => setEditForm((prev: any) => ({ ...prev, photo: dataUrl }))}
+                maxSize={300}
+                title="📷 Capture Student Photo"
+            />
 
             {/* Student ID Card Modal */}
             {showIdCardModal && selectedStudent && (
