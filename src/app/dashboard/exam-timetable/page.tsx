@@ -40,7 +40,7 @@ function generateTimeTablePDF(event: any, tenant: any) {
   const schoolEmail = tenant?.email || ''
   const logoUrl = tenant?.logo || ''
   const schoolCode = tenant?.schoolCode || ''
-  const directorSign = tenant?.directorSign || ''
+  const directorSign = tenant?.directorSign || '/signature.png'
 
   const timetable: any[] = Array.isArray(event.timeTable) ? event.timeTable : []
 

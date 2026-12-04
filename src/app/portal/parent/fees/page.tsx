@@ -49,7 +49,7 @@ function generateFeeLedgerPDF(children: any[], school: any, isCombined: boolean)
   const schoolEmail = school?.email || ''
   const logoUrl = school?.logo || ''
   const schoolCode = school?.schoolCode || ''
-  const directorSign = school?.directorSign || ''
+  const directorSign = school?.directorSign || '/signature.png'
   const generatedOn = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' })
 
   // Combined totals

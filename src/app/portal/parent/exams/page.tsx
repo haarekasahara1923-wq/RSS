@@ -263,7 +263,9 @@ export default function ParentExams() {
                                     <div style={{ borderTop: '1px solid #94a3b8', paddingTop: '4px' }}>Class Teacher</div>
                                 </div>
                                 <div style={{ textAlign: 'center' }}>
-                                    <div style={{ height: '40px' }}></div>
+                                    <div style={{ height: '42px', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', marginBottom: '2px' }}>
+                                        <img src="/signature.png" alt="Principal Signature" style={{ maxHeight: '40px', maxWidth: '140px', objectFit: 'contain' }} />
+                                    </div>
                                     <div style={{ borderTop: '1px solid #94a3b8', paddingTop: '4px' }}>Principal</div>
                                 </div>
                             </div>

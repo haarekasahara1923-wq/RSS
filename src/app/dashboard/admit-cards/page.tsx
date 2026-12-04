@@ -43,7 +43,7 @@ function generateAdmitCardsPrintHTML(eventDetails: any, tenant: any, singleCard?
   const schoolPhone = tenant?.phone || ''
   const schoolEmail = tenant?.email || ''
   const schoolCode = tenant?.schoolCode || ''
-  const directorSign = tenant?.directorSign || ''
+  const directorSign = tenant?.directorSign || '/signature.png'
 
   const cardsToPrint = singleCard ? [singleCard] : (eventDetails.admitCards || [])
   const timeTable = Array.isArray(eventDetails.timeTable) ? eventDetails.timeTable : []

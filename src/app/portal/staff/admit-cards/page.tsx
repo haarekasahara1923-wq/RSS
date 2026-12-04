@@ -587,7 +587,7 @@ export default function StaffAdmitCards() {
                                                             <span>Student Signature</span>
                                                         </div>
                                                         <div class="sig-col">
-                                                            <div class="sig-line"></div>
+                                                            <div class="sig-line" style="height:40px;display:flex;align-items:flex-end;justify-content:center;"><img src="${tenant?.directorSign || '/signature.png'}" alt="Sign" style="max-height:36px;max-width:130px;object-fit:contain;" /></div>
                                                             <span>Principal / Controller of Exams</span>
                                                         </div>
                                                     </div>

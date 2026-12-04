@@ -95,8 +95,21 @@ export function StudentIdCard({ student, school }: any) {
           </div>
         </div>
 
-        {/* Footer */}
-        <div style={{ background: '#f8fafc', padding: '6px', textAlign: 'center', fontSize: '7px', color: '#94a3b8', borderTop: '1px solid #e2e8f0' }}>
+        {/* Authorised Signatory & Footer */}
+        <div style={{ padding: '2px 10px 4px', display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-end' }}>
+          <div style={{ textAlign: 'center' }}>
+            <img
+              src={school?.directorSign || '/signature.png'}
+              alt="Auth. Signatory"
+              style={{ height: '20px', maxWidth: '68px', objectFit: 'contain', display: 'block', margin: '0 auto 1px' }}
+              crossOrigin="anonymous"
+            />
+            <div style={{ fontSize: '6.5px', fontWeight: '700', color: '#475569', borderTop: '0.8px solid #94a3b8', paddingTop: '1px' }}>
+              Auth. Signatory
+            </div>
+          </div>
+        </div>
+        <div style={{ background: '#f8fafc', padding: '5px 6px', textAlign: 'center', fontSize: '7px', color: '#94a3b8', borderTop: '1px solid #e2e8f0' }}>
           {school.address || 'Valid for current academic year only.'}
         </div>
       </div>

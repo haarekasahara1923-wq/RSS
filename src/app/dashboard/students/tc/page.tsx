@@ -452,12 +452,9 @@ export default function GenerateTCPage() {
                             </div>
                             <div style={{ textAlign: 'center' }}>
                                 <div style={{ height: '60px', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
-                                    {tenant?.directorSign ? (
-                                        <img src={tenant.directorSign} alt="Sign" style={{ maxHeight: '50px', maxWidth: '150px' }} />
-                                    ) : (
-                                        <div style={{ borderBottom: '1px solid #000', width: '150px' }}></div>
-                                    )}
+                                    <img src={tenant?.directorSign || '/signature.png'} alt="Sign" style={{ maxHeight: '48px', maxWidth: '150px', objectFit: 'contain' }} />
                                 </div>
+                                <div style={{ borderBottom: '1px solid #000', width: '150px', marginTop: '2px' }}></div>
                                 <div style={{ marginTop: '5px' }}>{isHigherSec ? 'Principal' : 'Head Master'}</div>
                             </div>
                         </div>

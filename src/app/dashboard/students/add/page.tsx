@@ -846,6 +846,9 @@ export default function AddStudentPage() {
                             </div>
                         </div>
                         <div style={{ textAlign: 'center' }}>
+                            <div style={{ height: '44px', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', marginBottom: '4px' }}>
+                                <img src={tenant?.directorSign || '/signature.png'} alt="Authorised Signatory" style={{ maxHeight: '42px', maxWidth: '150px', objectFit: 'contain' }} />
+                            </div>
                             <div style={{ borderTop: '1px solid #000', width: '180px', paddingTop: '5px' }}>
                                 Authorised Signatory / Principal
                             </div>

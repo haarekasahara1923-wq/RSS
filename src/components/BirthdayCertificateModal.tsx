@@ -128,8 +128,11 @@ export function BirthdayCertificateModal({ isOpen, onClose, student, school }: a
              <div style={{ borderTop: '2px solid #9ca3af', width: '200px', textAlign: 'center', paddingTop: '10px', fontSize: '18px' }}>
                 Class Teacher
              </div>
-             <div style={{ borderTop: '2px solid #9ca3af', width: '200px', textAlign: 'center', paddingTop: '10px', fontSize: '18px' }}>
-                Principal
+             <div style={{ textAlign: 'center' }}>
+                <img src="/signature.png" alt="Principal Signature" style={{ maxHeight: '44px', maxWidth: '150px', objectFit: 'contain', display: 'block', margin: '0 auto 4px' }} />
+                <div style={{ borderTop: '2px solid #9ca3af', width: '200px', textAlign: 'center', paddingTop: '10px', fontSize: '18px' }}>
+                   Principal
+                </div>
              </div>
           </div>
         </div>

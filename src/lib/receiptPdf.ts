@@ -58,7 +58,7 @@ function buildReceiptPageMarkup(opts: Omit<ReceiptOptions, 'win'> & { isBulk?: b
   const schoolPhone = tenant?.phone || process.env.NEXT_PUBLIC_SCHOOL_PHONE || '917489315077'
   const schoolEmail = tenant?.email || process.env.NEXT_PUBLIC_SCHOOL_EMAIL || 'rsspublic1979@gmail.com'
   const logoUrl = tenant?.logo || ''
-  const directorSign = tenant?.directorSign || ''
+  const directorSign = tenant?.directorSign || '/signature.png'
   const schoolCode = tenant?.schoolCode || ''
 
   const depositDate = receipt.createdAt

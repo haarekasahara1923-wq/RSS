@@ -205,6 +205,9 @@ export default function StudentAdmitCards() {
                                     <div style={{ borderTop: '1px solid #0f172a', width: '140px', paddingTop: '4px', fontSize: '10px', color: '#64748b', fontFamily: 'Arial, sans-serif' }}>Student Signature</div>
                                 </div>
                                 <div style={{ textAlign: 'center' }}>
+                                    <div style={{ height: '38px', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', marginBottom: '2px' }}>
+                                        <img src={card.tenant?.directorSign || '/signature.png'} alt="Principal Signature" style={{ maxHeight: '36px', maxWidth: '130px', objectFit: 'contain' }} />
+                                    </div>
                                     <div style={{ borderTop: '1px solid #0f172a', width: '140px', paddingTop: '4px', fontSize: '10px', color: '#64748b', fontFamily: 'Arial, sans-serif' }}>Principal / Examiner</div>
                                 </div>
                             </div>

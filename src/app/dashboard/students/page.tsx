@@ -2911,6 +2911,9 @@ export default function StudentsPage() {
                                 <p style={{ margin: 0 }}>Parent/Guardian Signature</p>
                             </div>
                             <div style={{ textAlign: 'center' }}>
+                                <div style={{ height: '44px', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', marginBottom: '4px' }}>
+                                    <img src={tenant?.directorSign || '/signature.png'} alt="Authorized Signatory" style={{ maxHeight: '42px', maxWidth: '140px', objectFit: 'contain' }} />
+                                </div>
                                 <div style={{ borderBottom: '1px solid #000', width: '150px', marginBottom: '5px' }}></div>
                                 <p style={{ margin: 0 }}>Authorized Signatory</p>
                             </div>
