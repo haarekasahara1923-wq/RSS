@@ -363,10 +363,22 @@ export async function PATCH(req: NextRequest) {
                 penIdDoc: penIdDoc !== undefined ? penIdDoc : undefined,
                 bankPassbook: bankPassbook !== undefined ? bankPassbook : undefined,
                 scholarshipScheme: scholarshipScheme !== undefined ? (scholarshipScheme || '') : undefined,
-            }
+            },
+            include: {
+                course: { select: { name: true, subjects: true } },
+                batch: { select: { name: true } },
+            },
         })
 
-        return NextResponse.json({ success: true, data: student })
+        return NextResponse.json({
+            success: true,
+            data: {
+                ...student,
+                courseName: student.course?.name || '',
+                courseSubjects: student.course?.subjects || [],
+                batchName: student.batch?.name || '',
+            }
+        })
     } catch (err) {
         console.error('Update student error:', err)
         return NextResponse.json({ error: 'Failed to update student' }, { status: 500 })

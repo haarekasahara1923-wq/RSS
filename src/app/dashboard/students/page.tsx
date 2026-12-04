@@ -5,6 +5,7 @@ import DateInput from '@/components/DateInput'
 import Link from 'next/link'
 import Script from 'next/script'
 import { formatDate, formatCurrency, convertDateToWords, cleanGovtId } from '@/lib/utils'
+import { StudentIdCard } from '@/components/StudentIdCard'
 
 interface Student {
     id: string
@@ -43,6 +44,9 @@ interface Student {
     dob?: string
     address?: string
     motherName?: string
+    photo?: string
+    course?: { name: string }
+    batch?: { name: string }
     hasSiblings?: boolean
     siblingsCount?: number
     siblingGroupId?: string
@@ -66,6 +70,43 @@ export default function StudentsPage() {
     const [isEditing, setIsEditing] = useState(false)
     const [editForm, setEditForm] = useState<any>({})
     const [actionLoading, setActionLoading] = useState(false)
+    const [showIdCardModal, setShowIdCardModal] = useState(false)
+
+    const handleEditPhotoUpload = (type: 'Camera' | 'Gallery') => {
+        const input = document.createElement('input')
+        input.type = 'file'
+        input.accept = 'image/*'
+        if (type === 'Camera') {
+            input.capture = 'environment'
+        }
+        input.onchange = (ev: any) => {
+            const file = ev.target.files?.[0]
+            if (!file) return
+            const reader = new FileReader()
+            reader.onload = (re: any) => {
+                const img = new Image()
+                img.onload = () => {
+                    const canvas = document.createElement('canvas')
+                    const ctx = canvas.getContext('2d')
+                    const maxSize = 300
+                    let w = img.width
+                    let h = img.height
+                    if (w > h) {
+                        if (w > maxSize) { h *= maxSize / w; w = maxSize }
+                    } else {
+                        if (h > maxSize) { w *= maxSize / h; h = maxSize }
+                    }
+                    canvas.width = w
+                    canvas.height = h
+                    ctx?.drawImage(img, 0, 0, w, h)
+                    setEditForm((prev: any) => ({ ...prev, photo: canvas.toDataURL('image/jpeg', 0.8) }))
+                }
+                img.src = re.target.result
+            }
+            reader.readAsDataURL(file)
+        }
+        input.click()
+    }
 
     const startEditStudent = (s: Student) => {
         setSelectedStudent(s)
@@ -2169,7 +2210,13 @@ export default function StudentsPage() {
                     <div className="modal" style={{ maxWidth: isEditing ? '600px' : '750px' }} onClick={e => e.stopPropagation()}>
                         <div className="modal-header">
                             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                <div className="avatar" style={{ width: '48px', height: '48px', fontSize: '20px' }}>{selectedStudent.fullName.charAt(0)}</div>
+                                <div className="avatar" style={{ width: '48px', height: '48px', fontSize: '20px', overflow: 'hidden' }}>
+                                    {(isEditing ? editForm.photo : selectedStudent.photo) ? (
+                                        <img src={isEditing ? editForm.photo : selectedStudent.photo} alt={selectedStudent.fullName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                    ) : (
+                                        selectedStudent.fullName.charAt(0)
+                                    )}
+                                </div>
                                 <div>
                                     <h3 style={{ fontWeight: '700', fontSize: '18px' }}>{isEditing ? 'Edit Student' : selectedStudent.fullName}</h3>
                                     <p style={{ color: 'var(--text-muted)', fontSize: '13px' }}>{selectedStudent.studentId}</p>
@@ -2180,6 +2227,41 @@ export default function StudentsPage() {
                         <div className="modal-body" style={{ maxHeight: '75vh', overflowY: 'auto' }}>
                             {isEditing ? (
                                 <form onSubmit={handleUpdate} className="grid-cols-2" style={{ gap: '16px' }}>
+                                    {/* Student Photo Edit (Camera / Gallery) */}
+                                    <div className="col-span-2" style={{ display: 'flex', gap: '16px', alignItems: 'center', padding: '12px 14px', background: 'var(--surface-2)', borderRadius: '10px', border: '1px solid var(--border)' }}>
+                                        {editForm.photo ? (
+                                            <div style={{ position: 'relative', flexShrink: 0 }}>
+                                                <img src={editForm.photo} alt="Student Photo" style={{ width: 76, height: 76, borderRadius: '50%', objectFit: 'cover', border: '2px solid var(--border)' }} />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setEditForm((prev: any) => ({ ...prev, photo: '' }))}
+                                                    title="Remove Photo"
+                                                    style={{ position: 'absolute', top: -4, right: -4, background: '#ef4444', color: 'white', borderRadius: '50%', width: 20, height: 20, border: 'none', cursor: 'pointer', fontSize: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                                                >✕</button>
+                                            </div>
+                                        ) : (
+                                            <div style={{ width: 76, height: 76, borderRadius: '50%', background: 'var(--surface)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: '24px', border: '2px dashed var(--border)', flexShrink: 0 }}>
+                                                👤
+                                            </div>
+                                        )}
+                                        <div>
+                                            <label className="label" style={{ marginBottom: '6px', display: 'block' }}>Student Photo (Admit Card, ID Card &amp; Admission Form)</label>
+                                            <select
+                                                className="input"
+                                                style={{ width: 'auto', minWidth: '180px' }}
+                                                onChange={e => {
+                                                    const type = e.target.value as 'Camera' | 'Gallery' | ''
+                                                    e.target.value = ''
+                                                    if (!type) return
+                                                    handleEditPhotoUpload(type)
+                                                }}
+                                            >
+                                                <option value="">Upload / Change Photo</option>
+                                                <option value="Camera">📷 Take Photo (Camera)</option>
+                                                <option value="Gallery">📁 Upload from Gallery</option>
+                                            </select>
+                                        </div>
+                                    </div>
                                     <div><label className="label">Scholar No.</label><input className="input" value={editForm.scholarNo || ''} onChange={e => setEditForm({...editForm, scholarNo: e.target.value})} /></div>
                                     <div><label className="label">Full Name</label><input className="input" value={editForm.fullName || ''} onChange={e => setEditForm({...editForm, fullName: e.target.value})} /></div>
                                     <div><label className="label">Phone</label><input className="input" value={editForm.phone || ''} onChange={e => setEditForm({...editForm, phone: e.target.value})} /></div>
@@ -2685,6 +2767,7 @@ export default function StudentsPage() {
                                 {canEditOrDelete && (
                                     <button onClick={() => startEditStudent(selectedStudent)} className="btn btn-secondary">✏️ Edit Details</button>
                                 )}
+                                <button onClick={() => setShowIdCardModal(true)} className="btn btn-secondary" style={{ background: 'rgba(99,102,241,0.15)', color: '#818cf8', borderColor: 'rgba(99,102,241,0.35)' }}>🪪 ID Card</button>
                                 <button onClick={() => downloadPDF('admission-form-content', `${selectedStudent.fullName}_Admission_Form`)} className="btn btn-primary">📄 Admission Form</button>
                                 <a href={`https://wa.me/${(selectedStudent.parentPhone || selectedStudent.phone)?.replace(/\D/g, '')}?text=Dear Parent, This is regarding ${selectedStudent.fullName} from our school.`} target="_blank" className="btn btn-success">💬 WhatsApp Parent</a>
                                 <button onClick={() => setSelectedStudent(null)} className="btn btn-secondary">Close</button>
@@ -2694,16 +2777,43 @@ export default function StudentsPage() {
                 </div>
             )}
 
+            {/* Student ID Card Modal */}
+            {showIdCardModal && selectedStudent && (
+                <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', backdropFilter: 'blur(4px)' }}>
+                    <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '18px', padding: '24px', maxWidth: '380px', width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px', position: 'relative' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                            <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '800' }}>🪪 Student ID Card</h3>
+                            <button onClick={() => setShowIdCardModal(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '20px', cursor: 'pointer' }}>✕</button>
+                        </div>
+                        <StudentIdCard
+                            student={{
+                                ...selectedStudent,
+                                course: selectedStudent.course || { name: selectedStudent.courseName },
+                                batch: selectedStudent.batch || { name: selectedStudent.batchName },
+                            }}
+                            school={tenant || {}}
+                        />
+                    </div>
+                </div>
+            )}
+
             {/* Hidden Admission Form for PDF */}
             {selectedStudent && (
                 <div style={{ display: 'none' }}>
                     <div id="admission-form-content" style={{ padding: '20px', fontFamily: 'sans-serif' }}>
-                        <div style={{ textAlign: 'center', marginBottom: '20px', borderBottom: '2px solid #000', paddingBottom: '10px' }}>
+                        <div style={{ position: 'relative', textAlign: 'center', marginBottom: '20px', borderBottom: '2px solid #000', paddingBottom: '10px' }}>
                             {tenant?.logo && <img src={tenant.logo} alt="Logo" style={{ height: '60px', marginBottom: '10px' }} />}
                             <h1 style={{ margin: 0, fontSize: '24px', textTransform: 'uppercase' }}>{tenant?.name || 'SCHOOL NAME'}</h1>
                             <p style={{ margin: '5px 0' }}>{tenant?.address || 'School Address'}</p>
                             <p style={{ margin: '0' }}>Phone: {tenant?.phone || '-'} | Email: {tenant?.email || '-'}</p>
                             <h2 style={{ marginTop: '15px', textDecoration: 'underline' }}>ADMISSION FORM</h2>
+                            <div style={{ position: 'absolute', top: '0', right: '0', width: '90px', height: '110px', border: '1.5px solid #000', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', background: '#f8fafc', fontSize: '10px', color: '#475569' }}>
+                                {selectedStudent.photo ? (
+                                    <img src={selectedStudent.photo} alt="Student Photo" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                ) : (
+                                    'Affix Photo'
+                                )}
+                            </div>
                         </div>
                         
                         <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '20px' }}>
