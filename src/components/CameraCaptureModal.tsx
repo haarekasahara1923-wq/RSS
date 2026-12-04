@@ -234,8 +234,11 @@ export default function CameraCaptureModal({
             {error && (
               <div style={{ color: '#f87171', fontSize: '13px', textAlign: 'center', padding: '16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
                 <div>⚠️ {error}</div>
-                <div style={{ fontSize: '11px', color: '#94a3b8', lineHeight: 1.4 }}>
-                  Browser address bar mein 🔒 lock icon par tap karke Camera &quot;Allow&quot; karein, ya neeche diye gaye Phone Camera button se photo lein:
+                <div style={{ fontSize: '11px', color: '#cbd5e1', lineHeight: 1.5, background: 'rgba(255,255,255,0.05)', padding: '10px 12px', borderRadius: '8px', textAlign: 'left' }}>
+                  <strong>Camera Allow kaise karein (Android / PWA):</strong><br />
+                  1. Phone <strong>Settings → Apps → Chrome / RSS School → Permissions → Camera → Allow</strong> karein.<br />
+                  2. Ya Chrome browser me site kholkar address bar ke <strong>⚙️ / 🔒 Icon → Permissions → Camera → Allow</strong> karein.<br />
+                  <span style={{ color: '#94a3b8' }}>(Note: Jab tak Android/Browser me Camera permission Allow nahi hogi, Phone Camera bhi Gallery hi open karega.)</span>
                 </div>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' }}>
                   <label
