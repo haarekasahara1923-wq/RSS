@@ -1,9 +1,57 @@
 'use client'
 import { useAuth } from '@/contexts/AuthContext'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+
+/**
+ * Resize & compress an uploaded logo image so it stays fast, crisp,
+ * and well within API payload & localStorage limits (~20-80 KB).
+ */
+function compressLogoImage(file: File, maxSize = 360): Promise<string> {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onerror = () => reject(new Error('Failed to read image file'))
+        reader.onload = (ev) => {
+            const dataUrl = ev.target?.result as string
+            const img = new Image()
+            img.onerror = () => reject(new Error('Invalid image file'))
+            img.onload = () => {
+                let { width, height } = img
+                if (width > maxSize || height > maxSize) {
+                    if (width >= height) {
+                        height = Math.round((height * maxSize) / width)
+                        width = maxSize
+                    } else {
+                        width = Math.round((width * maxSize) / height)
+                        height = maxSize
+                    }
+                }
+                const canvas = document.createElement('canvas')
+                canvas.width = width
+                canvas.height = height
+                const ctx = canvas.getContext('2d')
+                if (!ctx) {
+                    resolve(dataUrl)
+                    return
+                }
+                ctx.drawImage(img, 0, 0, width, height)
+                // Try PNG first to preserve transparent backgrounds; if still > 180KB, fall back to WebP/JPEG
+                let out = canvas.toDataURL('image/png')
+                if (out.length > 240_000) {
+                    out = canvas.toDataURL('image/webp', 0.85)
+                }
+                if (out.length > 240_000) {
+                    out = canvas.toDataURL('image/jpeg', 0.82)
+                }
+                resolve(out)
+            }
+            img.src = dataUrl
+        }
+        reader.readAsDataURL(file)
+    })
+}
 
 export default function ProfilePage() {
-    const { tenant, user } = useAuth()
+    const { tenant, user, token } = useAuth()
     const [form, setForm] = useState({
         name: tenant?.name || '',
         phone: tenant?.phone || '',
@@ -15,41 +63,103 @@ export default function ProfilePage() {
         diseCode: tenant?.diseCode || ''
     })
     const [saved, setSaved] = useState(false)
+    const [errorMsg, setErrorMsg] = useState('')
     const [loading, setLoading] = useState(false)
+    const [processingLogo, setProcessingLogo] = useState(false)
 
-    const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0]
-        if (file) {
-            const reader = new FileReader()
-            reader.onload = (ev) => {
-                setForm({ ...form, logo: ev.target?.result as string })
-            }
-            reader.readAsDataURL(file)
+    // Sync form from tenant context & fetch latest tenant profile from DB
+    useEffect(() => {
+        if (tenant) {
+            setForm(prev => ({
+                ...prev,
+                name: tenant.name || prev.name,
+                phone: tenant.phone || '',
+                email: tenant.email || '',
+                address: tenant.address || '',
+                themeColor: tenant.themeColor || '#6366f1',
+                logo: tenant.logo || prev.logo,
+                registrationCode: tenant.registrationCode || '',
+                diseCode: tenant.diseCode || '',
+            }))
         }
+    }, [tenant?.id])
+
+    useEffect(() => {
+        const authToken = token || localStorage.getItem('scalevo_token') || localStorage.getItem('udba_token')
+        if (!authToken) return
+        fetch('/api/dashboard/profile', {
+            headers: { Authorization: `Bearer ${authToken}` }
+        })
+            .then(r => r.json())
+            .then(d => {
+                if (d.success && d.tenant) {
+                    const t = d.tenant
+                    setForm({
+                        name: t.name || '',
+                        phone: t.phone || '',
+                        email: t.email || '',
+                        address: t.address || '',
+                        themeColor: t.themeColor || '#6366f1',
+                        logo: t.logo || '',
+                        registrationCode: t.registrationCode || '',
+                        diseCode: t.diseCode || '',
+                    })
+                    localStorage.setItem('scalevo_tenant', JSON.stringify(t))
+                    if (localStorage.getItem('udba_tenant')) {
+                        localStorage.setItem('udba_tenant', JSON.stringify(t))
+                    }
+                }
+            })
+            .catch(() => {})
+    }, [token])
+
+    const handleLogoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0]
+        if (!file) return
+        setErrorMsg('')
+        setProcessingLogo(true)
+        try {
+            const compressed = await compressLogoImage(file, 360)
+            setForm(prev => ({ ...prev, logo: compressed }))
+        } catch (err: any) {
+            setErrorMsg(err?.message || 'Failed to process logo image')
+        }
+        setProcessingLogo(false)
     }
 
     const handleSave = async (e: React.FormEvent) => {
         e.preventDefault()
+        setErrorMsg('')
+        setSaved(false)
         setLoading(true)
         try {
-            const token = localStorage.getItem('scalevo_token') || localStorage.getItem('udba_token')
+            const authToken = token || localStorage.getItem('scalevo_token') || localStorage.getItem('udba_token')
             const res = await fetch('/api/dashboard/profile', {
                 method: 'PUT',
-                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
                 body: JSON.stringify(form)
             })
-            const data = await res.json()
-            if (data.success) {
-                // Update local storage tenant
-                const key = localStorage.getItem('scalevo_tenant') ? 'scalevo_tenant' : 'udba_tenant'
-                localStorage.setItem(key, JSON.stringify(data.tenant))
-                setSaved(true)
-                setTimeout(() => setSaved(false), 3000)
-                // Force a page reload to reflect changes in AuthContext quickly
-                window.location.reload()
+            let data: any = {}
+            try {
+                data = await res.json()
+            } catch {
+                throw new Error(res.status === 413 ? 'Logo image is too large. Please choose a smaller image.' : `Server error (${res.status})`)
             }
-        } catch (error) {
+            if (res.ok && data.success) {
+                localStorage.setItem('scalevo_tenant', JSON.stringify(data.tenant))
+                if (localStorage.getItem('udba_tenant')) {
+                    localStorage.setItem('udba_tenant', JSON.stringify(data.tenant))
+                }
+                setSaved(true)
+                setTimeout(() => {
+                    window.location.reload()
+                }, 600)
+            } else {
+                setErrorMsg(data.error || `Failed to save profile (${res.status})`)
+            }
+        } catch (error: any) {
             console.error('Failed to update profile', error)
+            setErrorMsg(error?.message || 'Network error while saving profile')
         }
         setLoading(false)
     }
@@ -63,7 +173,8 @@ export default function ProfilePage() {
                 </div>
             </div>
 
-            {saved && <div className="toast toast-success" style={{ position: 'relative', marginBottom: '16px', maxWidth: '100%' }}>✓ Profile updated successfully!</div>}
+            {saved && <div className="toast toast-success" style={{ position: 'relative', marginBottom: '16px', maxWidth: '100%' }}>✓ Profile &amp; Logo updated successfully!</div>}
+            {errorMsg && <div className="toast toast-error" style={{ position: 'relative', marginBottom: '16px', maxWidth: '100%', background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.4)', color: '#f87171', padding: '12px 16px', borderRadius: '10px', fontWeight: '600' }}>⚠️ {errorMsg}</div>}
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
                 <div>
@@ -75,8 +186,19 @@ export default function ProfilePage() {
                                     {form.logo ? <img src={form.logo} alt="Logo" style={{ width: '100%', height: '100%', objectFit: 'contain' }} /> : 'No Logo'}
                                 </div>
                                 <div>
-                                    <label className="label">School Logo</label>
-                                    <input type="file" accept="image/*" onChange={handleLogoChange} style={{ fontSize: '12px', color: 'rgba(255,255,255,0.7)' }} />
+                                    <label className="label">School Logo {processingLogo ? '(Optimizing...)' : ''}</label>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                                        <input type="file" accept="image/*" onChange={handleLogoChange} style={{ fontSize: '12px', color: 'rgba(255,255,255,0.7)' }} />
+                                        {form.logo && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setForm(prev => ({ ...prev, logo: '' }))}
+                                                style={{ background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.3)', color: '#f87171', borderRadius: '6px', padding: '4px 8px', fontSize: '11px', fontWeight: '700', cursor: 'pointer' }}
+                                            >
+                                                Remove Logo
+                                            </button>
+                                        )}
+                                    </div>
                                 </div>
                             </div>
                             <div>
