@@ -21,6 +21,43 @@ export default function CameraCaptureModal({
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [retryCount, setRetryCount] = useState(0)
+
+  const handleNativeCameraFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = (ev) => {
+      const img = new Image()
+      img.onload = () => {
+        const canvas = document.createElement('canvas')
+        let w = img.width
+        let h = img.height
+        if (w > h) {
+          if (w > maxSize) {
+            h = Math.round((h * maxSize) / w)
+            w = maxSize
+          }
+        } else {
+          if (h > maxSize) {
+            w = Math.round((w * maxSize) / h)
+            h = maxSize
+          }
+        }
+        canvas.width = w
+        canvas.height = h
+        const ctx = canvas.getContext('2d')
+        if (!ctx) return
+        ctx.drawImage(img, 0, 0, w, h)
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.85)
+        stopStream()
+        onCapture(dataUrl)
+        onClose()
+      }
+      img.src = ev.target?.result as string
+    }
+    reader.readAsDataURL(file)
+  }
 
   const stopStream = () => {
     if (streamRef.current) {
@@ -87,7 +124,7 @@ export default function CameraCaptureModal({
       cancelled = true
       stopStream()
     }
-  }, [open, facingMode])
+  }, [open, facingMode, retryCount])
 
   if (!open) return null
 
@@ -195,8 +232,41 @@ export default function CameraCaptureModal({
               </div>
             )}
             {error && (
-              <div style={{ color: '#f87171', fontSize: '13px', textAlign: 'center', padding: '16px' }}>
-                ⚠️ {error}
+              <div style={{ color: '#f87171', fontSize: '13px', textAlign: 'center', padding: '16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
+                <div>⚠️ {error}</div>
+                <div style={{ fontSize: '11px', color: '#94a3b8', lineHeight: 1.4 }}>
+                  Browser address bar mein 🔒 lock icon par tap karke Camera &quot;Allow&quot; karein, ya neeche diye gaye Phone Camera button se photo lein:
+                </div>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' }}>
+                  <label
+                    className="btn btn-primary"
+                    style={{
+                      background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
+                      fontSize: '12px',
+                      fontWeight: '800',
+                      padding: '8px 14px',
+                      cursor: 'pointer',
+                      margin: 0,
+                    }}
+                  >
+                    📷 Open Phone Camera
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={handleNativeCameraFile}
+                      style={{ display: 'none' }}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setRetryCount((c) => c + 1)}
+                    className="btn btn-secondary"
+                    style={{ fontSize: '12px', padding: '8px 12px' }}
+                  >
+                    🔄 Retry Live Camera
+                  </button>
+                </div>
               </div>
             )}
             <video
