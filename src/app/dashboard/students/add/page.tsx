@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Script from 'next/script'
 import DateInput from '@/components/DateInput'
 import CameraCaptureModal from '@/components/CameraCaptureModal'
+import { requestCameraStream } from '@/lib/camera'
 
 const Field = ({ label, children }: { label: string; children: React.ReactNode }) => (
     <div>
@@ -90,7 +91,12 @@ export default function AddStudentPage() {
         bankName: '', bankAccountNo: '', ifsc: '', subjectGroup: '', photo: '',
         aadhaarFront: '', aadhaarBack: '', samagraIdDoc: '', aparIdDoc: '', penIdDoc: '', bankPassbook: ''
     })
-    const [cameraTarget, setCameraTarget] = useState<{ field: string; maxSize: number; title: string } | null>(null)
+    const [cameraTarget, setCameraTarget] = useState<{ field: string; maxSize: number; title: string; stream: MediaStream | null; error: string } | null>(null)
+
+    const openCameraForField = async (field: string, maxSize: number, title: string) => {
+        const res = await requestCameraStream('environment')
+        setCameraTarget({ field, maxSize, title, stream: res.stream, error: res.error })
+    }
 
     const checkScholarDuplicate = async (scholarNoVal: string) => {
         const val = scholarNoVal?.trim()
@@ -124,7 +130,7 @@ export default function AddStudentPage() {
 
     const handleDocUpload = (field: string, type: 'Camera' | 'Gallery') => {
         if (type === 'Camera') {
-            setCameraTarget({ field, maxSize: 800, title: '📷 Capture Document Photo' })
+            openCameraForField(field, 800, '📷 Capture Document Photo')
             return
         }
         const input = document.createElement('input');
@@ -336,7 +342,7 @@ export default function AddStudentPage() {
                                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                                         <button
                                             type="button"
-                                            onClick={() => setCameraTarget({ field: 'photo', maxSize: 300, title: '📷 Capture Student Photo' })}
+                                            onClick={() => openCameraForField('photo', 300, '📷 Capture Student Photo')}
                                             className="btn btn-secondary"
                                             style={{ fontSize: '12px', padding: '7px 12px', display: 'flex', alignItems: 'center', gap: '5px' }}
                                         >
@@ -851,6 +857,8 @@ export default function AddStudentPage() {
 
             <CameraCaptureModal
                 open={!!cameraTarget}
+                initialStream={cameraTarget?.stream || null}
+                initialError={cameraTarget?.error || ''}
                 onClose={() => setCameraTarget(null)}
                 onCapture={(dataUrl) => {
                     if (cameraTarget) {

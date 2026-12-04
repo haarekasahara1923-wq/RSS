@@ -7,6 +7,7 @@ import Script from 'next/script'
 import { formatDate, formatCurrency, convertDateToWords, cleanGovtId } from '@/lib/utils'
 import { StudentIdCard } from '@/components/StudentIdCard'
 import CameraCaptureModal from '@/components/CameraCaptureModal'
+import { requestCameraStream } from '@/lib/camera'
 
 interface Student {
     id: string
@@ -73,9 +74,14 @@ export default function StudentsPage() {
     const [actionLoading, setActionLoading] = useState(false)
     const [showIdCardModal, setShowIdCardModal] = useState(false)
     const [cameraOpen, setCameraOpen] = useState(false)
+    const [cameraStream, setCameraStream] = useState<MediaStream | null>(null)
+    const [cameraError, setCameraError] = useState('')
 
-    const handleEditPhotoUpload = (type: 'Camera' | 'Gallery') => {
+    const handleEditPhotoUpload = async (type: 'Camera' | 'Gallery') => {
         if (type === 'Camera') {
+            const res = await requestCameraStream('environment')
+            setCameraStream(res.stream)
+            setCameraError(res.error)
             setCameraOpen(true)
             return
         }
@@ -2787,7 +2793,13 @@ export default function StudentsPage() {
             {/* Live Camera Capture Modal */}
             <CameraCaptureModal
                 open={cameraOpen}
-                onClose={() => setCameraOpen(false)}
+                initialStream={cameraStream}
+                initialError={cameraError}
+                onClose={() => {
+                    setCameraOpen(false)
+                    setCameraStream(null)
+                    setCameraError('')
+                }}
                 onCapture={(dataUrl) => setEditForm((prev: any) => ({ ...prev, photo: dataUrl }))}
                 maxSize={300}
                 title="📷 Capture Student Photo"

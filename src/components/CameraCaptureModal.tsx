@@ -1,8 +1,11 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
+import { requestCameraStream } from '@/lib/camera'
 
 interface CameraCaptureModalProps {
   open: boolean
+  initialStream?: MediaStream | null
+  initialError?: string
   onClose: () => void
   onCapture: (dataUrl: string) => void
   maxSize?: number
@@ -11,6 +14,8 @@ interface CameraCaptureModalProps {
 
 export default function CameraCaptureModal({
   open,
+  initialStream = null,
+  initialError = '',
   onClose,
   onCapture,
   maxSize = 300,
@@ -19,9 +24,62 @@ export default function CameraCaptureModal({
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment')
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [retryCount, setRetryCount] = useState(0)
+
+  const stopStream = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop())
+      streamRef.current = null
+    }
+  }
+
+  const attachStream = async (stream: MediaStream) => {
+    stopStream()
+    streamRef.current = stream
+    if (videoRef.current) {
+      videoRef.current.srcObject = stream
+      await videoRef.current.play().catch(() => {})
+    }
+  }
+
+  const startCameraDirect = async (mode: 'environment' | 'user') => {
+    setLoading(true)
+    setError('')
+    stopStream()
+    const res = await requestCameraStream(mode)
+    if (res.stream) {
+      await attachStream(res.stream)
+    } else {
+      setError(res.error)
+    }
+    setLoading(false)
+  }
+
+  useEffect(() => {
+    if (!open) {
+      stopStream()
+      setError('')
+      setLoading(false)
+      return
+    }
+
+    if (initialStream) {
+      setError('')
+      setLoading(false)
+      attachStream(initialStream)
+    } else if (initialError) {
+      setError(initialError)
+      setLoading(false)
+    } else {
+      startCameraDirect(facingMode)
+    }
+
+    return () => {
+      stopStream()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialStream, initialError])
 
   const handleNativeCameraFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -58,73 +116,6 @@ export default function CameraCaptureModal({
     }
     reader.readAsDataURL(file)
   }
-
-  const stopStream = () => {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop())
-      streamRef.current = null
-    }
-  }
-
-  useEffect(() => {
-    if (!open) {
-      stopStream()
-      return
-    }
-
-    let cancelled = false
-    const startCamera = async () => {
-      setLoading(true)
-      setError('')
-      stopStream()
-
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        setError('Camera API is not supported in this browser. Please use HTTPS or upload from Gallery.')
-        setLoading(false)
-        return
-      }
-
-      try {
-        let stream: MediaStream
-        try {
-          stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 960 } },
-            audio: false,
-          })
-        } catch {
-          // Fallback to any available camera (e.g. desktop webcam)
-          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false })
-        }
-
-        if (cancelled) {
-          stream.getTracks().forEach((t) => t.stop())
-          return
-        }
-
-        streamRef.current = stream
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream
-          await videoRef.current.play().catch(() => {})
-        }
-      } catch (err: any) {
-        setError(
-          err?.name === 'NotAllowedError'
-            ? 'Camera permission denied. Please allow camera access in your browser.'
-            : err?.name === 'NotFoundError'
-              ? 'No camera device found on this device.'
-              : err?.message || 'Unable to access camera.'
-        )
-      }
-      setLoading(false)
-    }
-
-    startCamera()
-
-    return () => {
-      cancelled = true
-      stopStream()
-    }
-  }, [open, facingMode, retryCount])
 
   if (!open) return null
 
@@ -237,8 +228,7 @@ export default function CameraCaptureModal({
                 <div style={{ fontSize: '11px', color: '#cbd5e1', lineHeight: 1.5, background: 'rgba(255,255,255,0.05)', padding: '10px 12px', borderRadius: '8px', textAlign: 'left' }}>
                   <strong>Camera Allow kaise karein (Android / PWA):</strong><br />
                   1. Phone <strong>Settings → Apps → Chrome / RSS School → Permissions → Camera → Allow</strong> karein.<br />
-                  2. Ya Chrome browser me site kholkar address bar ke <strong>⚙️ / 🔒 Icon → Permissions → Camera → Allow</strong> karein.<br />
-                  <span style={{ color: '#94a3b8' }}>(Note: Jab tak Android/Browser me Camera permission Allow nahi hogi, Phone Camera bhi Gallery hi open karega.)</span>
+                  2. Agar aap kisi APK/WebView app mein hain, to site ko seedha <strong>Google Chrome</strong> browser mein open karein.
                 </div>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' }}>
                   <label
@@ -263,7 +253,7 @@ export default function CameraCaptureModal({
                   </label>
                   <button
                     type="button"
-                    onClick={() => setRetryCount((c) => c + 1)}
+                    onClick={() => startCameraDirect(facingMode)}
                     className="btn btn-secondary"
                     style={{ fontSize: '12px', padding: '8px 12px' }}
                   >
@@ -289,7 +279,11 @@ export default function CameraCaptureModal({
           <div style={{ display: 'flex', gap: '10px', justifyContent: 'space-between', flexWrap: 'wrap' }}>
             <button
               type="button"
-              onClick={() => setFacingMode((m) => (m === 'environment' ? 'user' : 'environment'))}
+              onClick={() => {
+                const nextMode = facingMode === 'environment' ? 'user' : 'environment'
+                setFacingMode(nextMode)
+                startCameraDirect(nextMode)
+              }}
               className="btn btn-secondary"
               style={{ fontSize: '12px', padding: '8px 12px' }}
             >
