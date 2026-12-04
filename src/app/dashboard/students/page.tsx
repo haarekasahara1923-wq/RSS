@@ -1816,7 +1816,13 @@ export default function StudentsPage() {
                                                 </td>
                                                 <td>
                                                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                        <div className="avatar" style={{ width: '32px', height: '32px', fontSize: '14px' }}>{s.fullName.charAt(0)}</div>
+                                                        <div className="avatar" style={{ width: '32px', height: '32px', fontSize: '14px', overflow: 'hidden', flexShrink: 0 }}>
+                                                            {s.photo ? (
+                                                                <img src={s.photo} alt={s.fullName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                                            ) : (
+                                                                s.fullName.charAt(0)
+                                                            )}
+                                                        </div>
                                                         <div>
                                                             <div style={{ fontWeight: '600', fontSize: '13px' }}>{s.fullName}</div>
                                                             <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{s.studentId}</div>
@@ -2116,8 +2122,12 @@ export default function StudentsPage() {
                                             </td>
                                             <td>
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                                    <div className="avatar">
-                                                        {s.fullName.charAt(0)}
+                                                    <div className="avatar" style={{ overflow: 'hidden', flexShrink: 0 }}>
+                                                        {s.photo ? (
+                                                            <img src={s.photo} alt={s.fullName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                                        ) : (
+                                                            s.fullName.charAt(0)
+                                                        )}
                                                     </div>
                                                     <div>
                                                         <div style={{ fontWeight: '600', fontSize: '14px', display: 'flex', alignItems: 'center', gap: '6px' }}>
