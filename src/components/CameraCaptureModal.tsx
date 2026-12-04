@@ -259,6 +259,15 @@ export default function CameraCaptureModal({
                   >
                     🔄 Retry Live Camera
                   </button>
+                  {typeof window !== 'undefined' && /android/i.test(navigator.userAgent) && (
+                    <a
+                      href={`intent://${window.location.host}${window.location.pathname}${window.location.search}#Intent;scheme=https;package=com.android.chrome;end`}
+                      className="btn btn-secondary"
+                      style={{ fontSize: '12px', padding: '8px 12px', textDecoration: 'none' }}
+                    >
+                      🌐 Open in Chrome
+                    </a>
+                  )}
                 </div>
               </div>
             )}
