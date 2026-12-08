@@ -35,7 +35,7 @@ function computeDuration(start: string, end: string): string {
 }
 
 // ── Printable Admit Card HTML Generator ──────────────────────────────────────
-// Format: School Header -> HALL TICKET / ADMIT CARD -> Student Details & Photo -> Attached Exam Timetable -> Instructions -> Signatures
+// Format: 2 Students per A4 Page (Top Half A4 = Student 1 Admit Card + Timetable, Bottom Half A4 = Student 2 Admit Card + Timetable)
 function generateAdmitCardsPrintHTML(eventDetails: any, tenant: any, singleCard?: any) {
   const schoolName = tenant?.name || 'RSS Public School'
   const schoolLogo = tenant?.logo || ''
@@ -47,137 +47,144 @@ function generateAdmitCardsPrintHTML(eventDetails: any, tenant: any, singleCard?
 
   const cardsToPrint = singleCard ? [singleCard] : (eventDetails.admitCards || [])
   const timeTable = Array.isArray(eventDetails.timeTable) ? eventDetails.timeTable : []
+  const isDenseTT = timeTable.length > 6
 
-  const cardsHtml = cardsToPrint.map((card: any) => `
-    <div class="admit-card-page">
-      <div class="card-border">
-        <!-- Colored top bar -->
-        <div class="top-strip"></div>
+  const renderHalfCard = (card: any) => `
+    <div class="half-card">
+      <div class="top-strip"></div>
 
-        <!-- School Header -->
-        <div class="header">
-          <div class="logo-box">
-            ${schoolLogo ? `<img src="${schoolLogo}" alt="Logo" onerror="this.parentElement.textContent='🏫'"/>` : '<span style="font-size:32px;">🏫</span>'}
+      <!-- School Header -->
+      <div class="header">
+        <div class="logo-box">
+          ${schoolLogo ? `<img src="${schoolLogo}" alt="Logo" onerror="this.parentElement.textContent='🏫'"/>` : '<span style="font-size:22px;">🏫</span>'}
+        </div>
+        <div class="header-text">
+          <h1 class="school-name">${schoolName}</h1>
+          ${schoolAddress ? `<p class="school-sub">${schoolAddress}</p>` : ''}
+          <p class="school-contact">
+            ${schoolPhone ? `📞 ${schoolPhone}` : ''}${schoolPhone && schoolEmail ? ' &nbsp;|&nbsp; ' : ''}${schoolEmail ? `✉ ${schoolEmail}` : ''}
+            ${schoolCode ? ` &nbsp;|&nbsp; Code: <strong>${schoolCode}</strong>` : ''}
+          </p>
+        </div>
+        <div class="header-tag">
+          <div class="tag-sub">HALL TICKET</div>
+          <div class="tag-main">ADMIT CARD</div>
+        </div>
+      </div>
+
+      <!-- Exam Title Banner -->
+      <div class="exam-banner">
+        ✦ &nbsp; ${eventDetails.examName} &nbsp;•&nbsp; ${eventDetails.course?.name || ''}${eventDetails.batch?.name ? ' (' + eventDetails.batch.name + ')' : ''} &nbsp; ✦
+      </div>
+
+      <!-- Student Info & Photo Section (Upper Half of Card) -->
+      <div class="student-info-section">
+        <div class="student-details-grid">
+          <div class="detail-item">
+            <span class="detail-label">STUDENT NAME</span>
+            <span class="detail-value highlight">${card.student.fullName}</span>
           </div>
-          <div class="header-text">
-            <h1 class="school-name">${schoolName}</h1>
-            ${schoolAddress ? `<p class="school-sub">${schoolAddress}</p>` : ''}
-            <p class="school-contact">
-              ${schoolPhone ? `📞 ${schoolPhone}` : ''}${schoolPhone && schoolEmail ? ' &nbsp;|&nbsp; ' : ''}${schoolEmail ? `✉ ${schoolEmail}` : ''}
-              ${schoolCode ? ` &nbsp;|&nbsp; School Code: <strong>${schoolCode}</strong>` : ''}
-            </p>
+          <div class="detail-item">
+            <span class="detail-label">ROLL NO</span>
+            <span class="detail-value highlight">${card.rollNo || card.student.scholarNo || 'N/A'}</span>
           </div>
-          <div class="header-tag">
-            <div class="tag-sub">HALL TICKET</div>
-            <div class="tag-main">ADMIT CARD</div>
+          <div class="detail-item">
+            <span class="detail-label">CLASS &amp; SECTION</span>
+            <span class="detail-value">${eventDetails.course?.name || ''} - ${eventDetails.batch?.name || ''}</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">FATHER'S NAME</span>
+            <span class="detail-value">${card.student.fatherName || 'N/A'}</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">DATE OF BIRTH</span>
+            <span class="detail-value">${card.student.dob ? fmtDate(card.student.dob) : 'N/A'}</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">EXAM DATES</span>
+            <span class="detail-value">${fmtDate(eventDetails.startDate)} → ${fmtDate(eventDetails.endDate)}</span>
           </div>
         </div>
 
-        <!-- Exam Title Banner -->
-        <div class="exam-banner">
-          ✦ &nbsp; ${eventDetails.examName} &nbsp; ✦
-          <div style="font-size:11px;font-weight:600;margin-top:2px;letter-spacing:0.5px;opacity:0.9;">
-            ${eventDetails.course?.name || ''}${eventDetails.batch?.name ? ' — ' + eventDetails.batch.name : ''}
-          </div>
-        </div>
-
-        <!-- Student Info & Photo Section -->
-        <div class="student-info-section">
-          <div class="student-details-grid">
-            <div class="detail-item">
-              <span class="detail-label">STUDENT NAME</span>
-              <span class="detail-value highlight">${card.student.fullName}</span>
-            </div>
-            <div class="detail-item">
-              <span class="detail-label">ROLL NO</span>
-              <span class="detail-value highlight">${card.rollNo || card.student.scholarNo || 'N/A'}</span>
-            </div>
-            <div class="detail-item">
-              <span class="detail-label">FATHER'S NAME</span>
-              <span class="detail-value">${card.student.fatherName || 'N/A'}</span>
-            </div>
-            <div class="detail-item">
-              <span class="detail-label">CLASS & SECTION</span>
-              <span class="detail-value">${eventDetails.course?.name || ''} - ${eventDetails.batch?.name || ''}</span>
-            </div>
-            <div class="detail-item">
-              <span class="detail-label">DATE OF BIRTH</span>
-              <span class="detail-value">${card.student.dob ? fmtDate(card.student.dob) : 'N/A'}</span>
-            </div>
-            <div class="detail-item">
-              <span class="detail-label">EXAMINATION DATES</span>
-              <span class="detail-value">${fmtDate(eventDetails.startDate)} → ${fmtDate(eventDetails.endDate)}</span>
-            </div>
-          </div>
-
-          <div class="photo-container">
-            <div class="photo-box">
-              ${card.student.photo ? `<img src="${card.student.photo}" alt="Student Photo" />` : '<div style="font-size:36px;">👤</div><div style="font-size:9px;color:#64748b;margin-top:4px;">Affix Photo</div>'}
-            </div>
-          </div>
-        </div>
-
-        <!-- Attached Exam Time Table (Shown directly below admit card) -->
-        <div class="section-divider">
-          <span>EXAMINATION TIME TABLE / SCHEDULE</span>
-        </div>
-
-        <table class="timetable-table">
-          <thead>
-            <tr>
-              <th style="width:14%;">Date</th>
-              <th style="width:40%;">Subject / Paper</th>
-              <th style="width:23%;">Exam Time</th>
-              <th style="width:23%;">Duration</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${timeTable.length === 0 ? `
-              <tr>
-                <td colspan="4" style="text-align:center;padding:12px;color:#64748b;">Schedule will be notified separately.</td>
-              </tr>
-            ` : timeTable.map((t: any) => `
-              <tr>
-                <td style="font-weight:700;color:#1a237e;">${fmtDate(t.date)}</td>
-                <td style="font-weight:600;color:#0f172a;">${t.subject}</td>
-                <td>${fmtTime(t.startTime)} — ${fmtTime(t.endTime)}</td>
-                <td style="color:#64748b;">${t.duration || computeDuration(t.startTime, t.endTime) || '—'}</td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-
-        <!-- Instructions -->
-        <div class="instructions-box">
-          <div class="instructions-title">IMPORTANT CANDIDATE INSTRUCTIONS:</div>
-          <ol class="instructions-list">
-            <li>Candidate must carry this Admit Card & School ID Card to the examination hall for all papers.</li>
-            <li>Report strictly 20 minutes before the scheduled exam commencement time.</li>
-            <li>Mobile phones, smartwatches, calculators, and unfair means material are strictly prohibited.</li>
-            <li>Maintain silence and strict discipline inside the examination hall.</li>
-          </ol>
-        </div>
-
-        <!-- Signatures -->
-        <div class="signatures-row">
-          <div class="sig-block">
-            <div class="sig-line"></div>
-            <div class="sig-text">Candidate's Signature</div>
-          </div>
-          <div class="sig-block">
-            <div class="sig-line"></div>
-            <div class="sig-text">Class Teacher's Signature</div>
-          </div>
-          <div class="sig-block">
-            <div class="sig-line">
-              ${directorSign ? `<img src="${directorSign}" alt="Principal Signature" style="max-height:40px;max-width:140px;object-fit:contain;"/>` : ''}
-            </div>
-            <div class="sig-text">Principal / Controller of Exams</div>
+        <div class="photo-container">
+          <div class="photo-box">
+            ${card.student.photo ? `<img src="${card.student.photo}" alt="Student Photo" />` : '<div style="font-size:26px;">👤</div><div style="font-size:8px;color:#64748b;margin-top:2px;">Affix Photo</div>'}
           </div>
         </div>
       </div>
+
+      <!-- Attached Exam Time Table (Lower Half of Card) -->
+      <div class="section-divider">
+        <span>EXAMINATION TIME TABLE / SCHEDULE</span>
+      </div>
+
+      <table class="timetable-table ${isDenseTT ? 'dense' : ''}">
+        <thead>
+          <tr>
+            <th style="width:16%;">Date</th>
+            <th style="width:38%;">Subject / Paper</th>
+            <th style="width:28%;">Exam Time</th>
+            <th style="width:18%;">Duration</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${timeTable.length === 0 ? `
+            <tr>
+              <td colspan="4" style="text-align:center;padding:8px;color:#64748b;">Schedule will be notified separately.</td>
+            </tr>
+          ` : timeTable.map((t: any) => `
+            <tr>
+              <td style="font-weight:700;color:#1a237e;">${fmtDate(t.date)}</td>
+              <td style="font-weight:600;color:#0f172a;">${t.subject}</td>
+              <td>${fmtTime(t.startTime)} — ${fmtTime(t.endTime)}</td>
+              <td style="color:#64748b;">${t.duration || computeDuration(t.startTime, t.endTime) || '—'}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+
+      <!-- Compact Instructions -->
+      <div class="instructions-box">
+        <strong>Instructions:</strong> Carry Admit Card &amp; School ID daily • Report 20 mins before exam • Mobile/smartwatches/calculators strictly prohibited.
+      </div>
+
+      <!-- Signatures -->
+      <div class="signatures-row">
+        <div class="sig-block">
+          <div class="sig-line"></div>
+          <div class="sig-text">Candidate's Signature</div>
+        </div>
+        <div class="sig-block">
+          <div class="sig-line"></div>
+          <div class="sig-text">Class Teacher's Signature</div>
+        </div>
+        <div class="sig-block">
+          <div class="sig-line">
+            ${directorSign ? `<img src="${directorSign}" alt="Principal Signature" style="max-height:28px;max-width:110px;object-fit:contain;"/>` : ''}
+          </div>
+          <div class="sig-text">Principal / Controller of Exams</div>
+        </div>
+      </div>
     </div>
-  `).join('')
+  `
+
+  // Pair cards 2-by-2 onto A4 sheets
+  const sheetsHtml: string[] = []
+  for (let i = 0; i < cardsToPrint.length; i += 2) {
+    const first = cardsToPrint[i]
+    const second = cardsToPrint[i + 1]
+    sheetsHtml.push(`
+      <div class="a4-sheet">
+        ${renderHalfCard(first)}
+        ${second ? `
+          <div class="cut-line">
+            <span>✂ - - - - - - - - - - - - - - - - - - - - Cut Along This Line - - - - - - - - - - - - - - - - - - - - ✂</span>
+          </div>
+          ${renderHalfCard(second)}
+        ` : ''}
+      </div>
+    `)
+  }
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -187,62 +194,132 @@ function generateAdmitCardsPrintHTML(eventDetails: any, tenant: any, singleCard?
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'Inter',sans-serif;background:#f1f5f9;margin:0;padding:20px;color:#1e293b;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
-.admit-card-page{width:210mm;margin:0 auto 30px auto;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,0.12);page-break-after:always;}
-.card-border{border:2.5px solid #1a237e;border-radius:10px;margin:8px;padding:18px 20px;position:relative;}
-.top-strip{position:absolute;top:0;left:0;right:0;height:6px;background:linear-gradient(90deg,#1a237e,#2563eb,#fbbf24);}
-.header{display:flex;align-items:center;gap:16px;border-bottom:2px solid #1a237e;padding-bottom:12px;margin-top:4px;}
-.logo-box{width:68px;height:68px;border-radius:10px;border:1.5px solid #cbd5e1;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#f8fafc;flex-shrink:0;}
+html,body{font-family:'Inter',sans-serif;background:#f1f5f9;margin:0;padding:0;color:#1e293b;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+
+.no-print{background:#1e293b;color:#fff;padding:8px 16px;display:flex;align-items:center;justify-content:center;gap:16px;font-size:13px;position:sticky;top:0;z-index:100;box-shadow:0 2px 8px rgba(0,0,0,0.2);}
+.no-print button{background:#10b981;color:#fff;border:none;padding:6px 18px;border-radius:6px;font-size:13px;font-weight:700;cursor:pointer;}
+.no-print button:hover{background:#059669;}
+
+.a4-sheet{
+  width:200mm;
+  max-width:200mm;
+  height:285mm;
+  max-height:285mm;
+  margin:10px auto;
+  background:#fff;
+  padding:0;
+  display:flex;
+  flex-direction:column;
+  justify-content:flex-start;
+  box-shadow:0 6px 24px rgba(0,0,0,0.12);
+  overflow:hidden;
+  page-break-after:always;
+  break-after:page;
+}
+.a4-sheet:last-child{
+  page-break-after:auto;
+  break-after:auto;
+}
+
+.half-card{
+  height:138mm;
+  max-height:138mm;
+  border:2px solid #1a237e;
+  border-radius:8px;
+  padding:7px 11px 6px;
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  overflow:hidden;
+  background:#fff;
+}
+.top-strip{position:absolute;top:0;left:0;right:0;height:4px;background:linear-gradient(90deg,#1a237e,#2563eb,#fbbf24);}
+
+.header{display:flex;align-items:center;gap:10px;border-bottom:1.5px solid #1a237e;padding-bottom:4px;margin-top:2px;}
+.logo-box{width:40px;height:40px;border-radius:6px;border:1px solid #cbd5e1;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#f8fafc;flex-shrink:0;}
 .logo-box img{width:100%;height:100%;object-fit:contain;}
-.header-text{flex:1;}
-.school-name{font-size:19px;font-weight:900;color:#1a237e;text-transform:uppercase;letter-spacing:0.5px;margin:0;}
-.school-sub{font-size:11px;color:#475569;margin-top:2px;line-height:1.4;}
-.school-contact{font-size:10px;color:#64748b;margin-top:2px;}
+.header-text{flex:1;min-width:0;}
+.school-name{font-size:14px;font-weight:900;color:#1a237e;text-transform:uppercase;letter-spacing:0.3px;line-height:1.15;}
+.school-sub{font-size:8.5px;color:#475569;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.school-contact{font-size:8px;color:#64748b;margin-top:1px;}
 .header-tag{text-align:right;flex-shrink:0;}
-.tag-sub{font-size:10px;font-weight:700;color:#64748b;letter-spacing:1px;text-transform:uppercase;}
-.tag-main{font-size:18px;font-weight:900;color:#b45309;background:#fef3c7;padding:4px 10px;border-radius:6px;border:1px solid #fde68a;margin-top:2px;letter-spacing:0.5px;}
+.tag-sub{font-size:7.5px;font-weight:700;color:#64748b;letter-spacing:0.8px;text-transform:uppercase;}
+.tag-main{font-size:12px;font-weight:900;color:#b45309;background:#fef3c7;padding:2px 7px;border-radius:4px;border:1px solid #fde68a;margin-top:1px;}
 
-.exam-banner{background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#1a237e;font-weight:900;text-align:center;padding:7px 12px;margin:12px 0;border-radius:6px;font-size:13px;text-transform:uppercase;letter-spacing:1.5px;}
+.exam-banner{background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#1a237e;font-weight:900;text-align:center;padding:3px 8px;margin:3px 0;border-radius:4px;font-size:10px;text-transform:uppercase;letter-spacing:0.8px;}
 
-.student-info-section{display:flex;gap:18px;align-items:flex-start;margin-bottom:12px;}
-.student-details-grid{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:9px 16px;}
-.detail-item{border-bottom:1px solid #e2e8f0;padding-bottom:4px;}
-.detail-label{display:block;font-size:9px;font-weight:700;color:#64748b;letter-spacing:0.5px;text-transform:uppercase;}
-.detail-value{font-size:13px;font-weight:700;color:#0f172a;}
-.detail-value.highlight{color:#1a237e;font-size:14px;font-weight:800;}
-.photo-container{width:96px;flex-shrink:0;text-align:center;}
-.photo-box{width:96px;height:116px;border:1.5px solid #1a237e;border-radius:6px;background:#f8fafc;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;}
+.student-info-section{display:flex;gap:10px;align-items:center;margin-bottom:2px;}
+.student-details-grid{flex:1;display:grid;grid-template-columns:1.25fr 0.9fr 1fr;gap:3px 10px;}
+.detail-item{border-bottom:1px solid #e2e8f0;padding-bottom:2px;min-width:0;}
+.detail-label{display:block;font-size:7.5px;font-weight:700;color:#64748b;letter-spacing:0.3px;text-transform:uppercase;}
+.detail-value{display:block;font-size:10.5px;font-weight:700;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.detail-value.highlight{color:#1a237e;font-size:11px;font-weight:800;}
+.photo-container{width:58px;flex-shrink:0;text-align:center;}
+.photo-box{width:58px;height:68px;border:1.5px solid #1a237e;border-radius:5px;background:#f8fafc;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;}
 .photo-box img{width:100%;height:100%;object-fit:cover;}
 
-.section-divider{display:flex;align-items:center;margin:10px 0 6px 0;text-align:center;}
-.section-divider::before,.section-divider::after{content:'';flex:1;border-bottom:1.5px solid #cbd5e1;}
-.section-divider span{padding:0 10px;font-size:11px;font-weight:800;color:#1a237e;letter-spacing:1px;text-transform:uppercase;}
+.section-divider{display:flex;align-items:center;margin:2px 0;text-align:center;}
+.section-divider::before,.section-divider::after{content:'';flex:1;border-bottom:1px solid #cbd5e1;}
+.section-divider span{padding:0 8px;font-size:8.5px;font-weight:800;color:#1a237e;letter-spacing:0.8px;text-transform:uppercase;}
 
-.timetable-table{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:10px;border-radius:6px;overflow:hidden;border:1px solid #cbd5e1;}
-.timetable-table th{background:#1a237e;color:#fff;padding:6px 10px;text-align:left;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;font-size:10px;}
-.timetable-table td{border-bottom:1px solid #e2e8f0;padding:6px 10px;text-align:left;}
+.timetable-table{width:100%;border-collapse:collapse;font-size:9.5px;margin-bottom:3px;border:1px solid #cbd5e1;}
+.timetable-table th{background:#1a237e;color:#fff;padding:3px 6px;text-align:left;font-weight:700;letter-spacing:0.4px;text-transform:uppercase;font-size:8px;}
+.timetable-table td{border-bottom:1px solid #e2e8f0;padding:2.5px 6px;text-align:left;line-height:1.2;}
 .timetable-table tr:nth-child(even){background:#f8fafc;}
+.timetable-table.dense{font-size:8.5px;}
+.timetable-table.dense th{padding:2px 5px;font-size:7.5px;}
+.timetable-table.dense td{padding:1.5px 5px;line-height:1.1;}
 
-.instructions-box{background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:8px 12px;margin-bottom:14px;}
-.instructions-title{font-size:10px;font-weight:800;color:#92400e;letter-spacing:0.5px;}
-.instructions-list{margin:4px 0 0;padding-left:16px;font-size:9.5px;color:#78350f;line-height:1.5;}
+.instructions-box{background:#fffbeb;border:1px solid #fde68a;border-radius:4px;padding:3px 8px;font-size:8px;color:#78350f;line-height:1.25;margin-bottom:2px;}
 
-.signatures-row{display:flex;justify-content:space-between;align-items:flex-end;margin-top:16px;padding:0 10px;}
-.sig-block{text-align:center;width:150px;}
-.sig-line{height:42px;border-bottom:1.5px solid #1e293b;margin-bottom:4px;display:flex;align-items:flex-end;justify-content:center;}
-.sig-text{font-size:10px;font-weight:700;color:#475569;}
+.signatures-row{display:flex;justify-content:space-between;align-items:flex-end;padding:0 8px;}
+.sig-block{text-align:center;width:130px;}
+.sig-line{height:28px;border-bottom:1px solid #1e293b;margin-bottom:2px;display:flex;align-items:flex-end;justify-content:center;}
+.sig-text{font-size:8.5px;font-weight:700;color:#475569;}
 
+.cut-line{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:10px;
+  font-weight:700;
+  color:#64748b;
+  height:5mm;
+  max-height:5mm;
+  line-height:5mm;
+  margin:1mm 0;
+  user-select:none;
+}
+
+@page{size:A4 portrait;margin:4mm 5mm;}
 @media print{
-  body{background:#fff;padding:0;}
-  .admit-card-page{width:100%;margin:0;box-shadow:none;page-break-after:always;}
-  .card-border{border:2px solid #1a237e;margin:0;padding:16px 18px;}
-  @page{size:A4 portrait;margin:8mm;}
+  html,body{background:#fff !important;margin:0 !important;padding:0 !important;height:auto !important;overflow:visible !important;}
+  .no-print{display:none !important;}
+  .a4-sheet{
+    width:100% !important;
+    max-width:200mm !important;
+    height:285mm !important;
+    max-height:285mm !important;
+    margin:0 auto !important;
+    box-shadow:none !important;
+    page-break-after:always !important;
+    break-after:page !important;
+  }
+  .a4-sheet:last-child{
+    page-break-after:auto !important;
+    break-after:auto !important;
+  }
 }
 </style>
 </head>
 <body>
-  ${cardsHtml}
-  <script>window.onload=function(){window.print();}</script>
+  <div class="no-print">
+    <span><strong>2 Admit Cards per A4 Page</strong> (${cardsToPrint.length} Student${cardsToPrint.length === 1 ? '' : 's'} • ${sheetsHtml.length} A4 Page${sheetsHtml.length === 1 ? '' : 's'})</span>
+    <button onclick="window.print()">🖨️ Print / Save PDF</button>
+  </div>
+  ${sheetsHtml.join('\n')}
+  <script>window.onload=function(){setTimeout(function(){window.print();},400);}</script>
 </body>
 </html>`
 }
