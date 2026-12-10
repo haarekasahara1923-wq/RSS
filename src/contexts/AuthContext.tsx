@@ -65,6 +65,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setUser(JSON.parse(storedUser))
             if (storedTenant) setTenant(JSON.parse(storedTenant))
             if (storedSub) setSubscription(JSON.parse(storedSub))
+
+            // Refresh latest tenant profile (including logo, address, phone) in background
+            fetch('/api/dashboard/profile', {
+                headers: { Authorization: `Bearer ${storedToken}` }
+            })
+                .then(r => r.ok ? r.json() : null)
+                .then(d => {
+                    if (d?.success && d.tenant) {
+                        setTenant(d.tenant)
+                        localStorage.setItem('scalevo_tenant', JSON.stringify(d.tenant))
+                        if (localStorage.getItem('udba_tenant')) {
+                            localStorage.setItem('udba_tenant', JSON.stringify(d.tenant))
+                        }
+                    }
+                })
+                .catch(() => {})
         }
         setIsLoading(false)
     }, [])

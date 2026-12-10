@@ -9,7 +9,18 @@ export async function GET(req: NextRequest) {
   const profile = await prisma.parentProfile.findUnique({
     where: { userId: user!.userId },
     include: {
-      tenant: { select: { name: true } },
+      tenant: {
+        select: {
+          name: true,
+          logo: true,
+          address: true,
+          phone: true,
+          email: true,
+          themeColor: true,
+          schoolCode: true,
+          directorSign: true,
+        },
+      },
       children: {
         include: {
           course: { select: { name: true, subjects: true } },

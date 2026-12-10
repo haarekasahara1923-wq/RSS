@@ -562,10 +562,12 @@ function openReceiptPrintWindow(html: string, providedWin?: Window | null) {
 export function generateReceiptPDF(opts: ReceiptOptions) {
   const { receipt, win: providedWin } = opts
   const pageMarkup = buildReceiptPageMarkup({ ...opts, isBulk: false })
+  const origin = typeof window !== 'undefined' ? window.location.origin : ''
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
+${origin ? `<base href="${origin}/"/>` : ''}
 <title>Fee Receipt – ${receipt.receiptNo || 'N/A'}</title>
 <style>
 ${RECEIPT_BASE_CSS}
@@ -620,10 +622,12 @@ export function generateBulkReceiptsPDF(opts: BulkReceiptsOptions) {
   }
 }`
 
+  const origin = typeof window !== 'undefined' ? window.location.origin : ''
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
+${origin ? `<base href="${origin}/"/>` : ''}
 <title>All Fee Receipts (${receipts.length})${dateRangeLabel ? ` – ${dateRangeLabel}` : ''}</title>
 <style>
 ${RECEIPT_BASE_CSS}

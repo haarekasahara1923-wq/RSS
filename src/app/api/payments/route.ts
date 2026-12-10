@@ -198,25 +198,90 @@ export async function DELETE(req: NextRequest) {
     const { error, user } = requireAuth(req)
     if (error) return error
 
+    if (user!.role !== 'SUPER_ADMIN') {
+        return NextResponse.json({ error: 'Only Super Admin can delete fee receipts' }, { status: 403 })
+    }
+
     try {
-        const { id } = Object.fromEntries(new URL(req.url).searchParams.entries())
+        const sp = new URL(req.url).searchParams
+        const id = sp.get('id')
+        const deleteCollective = sp.get('deleteCollective') === 'true'
         if (!id) return NextResponse.json({ error: 'Payment ID is required' }, { status: 400 })
 
-        await prisma.$transaction(async (tx) => {
+        const deletedCount = await prisma.$transaction(async (tx) => {
             const payment = await tx.payment.findUnique({
                 where: { id, tenantId: user!.tenantId }
             })
-            if (!payment) throw new Error('Payment not found')
+            if (!payment) throw new Error('Receipt / Payment not found')
 
-            await tx.student.update({
-                where: { id: payment.studentId },
-                data: { paidFee: { decrement: payment.amount } }
+            let targets = [payment]
+            if (deleteCollective && payment.notes) {
+                const match = payment.notes.match(/Collective Receipt:\s*([A-Za-z0-9-]+)/i)
+                if (match && match[1]) {
+                    const parentRecNo = match[1]
+                    const linked = await tx.payment.findMany({
+                        where: {
+                            tenantId: user!.tenantId,
+                            OR: [
+                                { receiptNo: { startsWith: `${parentRecNo}-` } },
+                                { notes: { contains: `Collective Receipt: ${parentRecNo}` } },
+                            ],
+                        },
+                    })
+                    if (linked.length > 0) targets = linked
+                }
+            }
+
+            const targetIds = targets.map(t => t.id)
+            const affectedStudentIds = Array.from(new Set(targets.map(t => t.studentId)))
+            const affectedFeeIds = Array.from(new Set(targets.map(t => t.feeId).filter(Boolean) as string[]))
+
+            await tx.payment.deleteMany({
+                where: { id: { in: targetIds }, tenantId: user!.tenantId },
             })
 
-            await tx.payment.delete({ where: { id } })
+            // Recalculate each affected student's paidFee from remaining payments
+            for (const studentId of affectedStudentIds) {
+                const agg = await tx.payment.aggregate({
+                    where: { tenantId: user!.tenantId, studentId },
+                    _sum: { amount: true },
+                })
+                await tx.student.update({
+                    where: { id: studentId },
+                    data: { paidFee: agg._sum.amount || 0 },
+                })
+            }
+
+            // Revert Fee installment status if linked
+            for (const feeId of affectedFeeIds) {
+                const fee = await tx.fee.findUnique({ where: { id: feeId } })
+                if (!fee) continue
+                const feeAgg = await tx.payment.aggregate({
+                    where: { tenantId: user!.tenantId, feeId },
+                    _sum: { amount: true },
+                })
+                const paidForFee = feeAgg._sum.amount || 0
+                if (paidForFee <= 0) {
+                    await tx.fee.update({
+                        where: { id: feeId },
+                        data: { status: 'PENDING', paidDate: null },
+                    })
+                } else if (paidForFee < fee.amount) {
+                    await tx.fee.update({
+                        where: { id: feeId },
+                        data: { status: 'PARTIAL' },
+                    })
+                }
+            }
+
+            return targets.length
         })
 
-        return NextResponse.json({ success: true, message: 'Payment deleted' })
+        return NextResponse.json({
+            success: true,
+            deletedCount,
+            message: `Deleted ${deletedCount} receipt record(s) and updated Fee Management, Fee Ledger, School Ledger & Parent Portal.`,
+        })
     } catch (err: any) {
         console.error('Delete payment error:', err)
         return NextResponse.json({ error: err.message || 'Failed to delete payment' }, { status: 500 })

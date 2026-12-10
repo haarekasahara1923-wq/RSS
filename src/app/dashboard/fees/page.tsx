@@ -54,7 +54,7 @@ interface SiblingMember {
 
 // ─── Main Page Component ──────────────────────────────────────────────────────
 export default function FeesPage() {
-    const { token, tenant } = useAuth()
+    const { user, token, tenant } = useAuth()
     const [students, setStudents] = useState<Student[]>([])
     const [loading, setLoading] = useState(true)
     const [activeTab, setActiveTab] = useState('outstanding')
@@ -148,6 +148,40 @@ export default function FeesPage() {
             dateRangeLabel: rangeLabel,
             win: printWin,
         })
+    }
+
+    const handleDeleteReceipt = async (p: any) => {
+        if (user?.role !== 'SUPER_ADMIN') {
+            alert('Only Super Admin can delete fee receipts.')
+            return
+        }
+        const isCollective = typeof p.notes === 'string' && /Collective Receipt:/i.test(p.notes)
+        const confirmMsg = isCollective
+            ? `Delete Collective Receipt ${p.receiptNo || ''}? This will remove all linked sibling payment records and revert the amount from Fee Management, Fee Ledger, School Ledger & Parent Portal.`
+            : `Delete Receipt ${p.receiptNo || ''} (${formatCurrency(p.amount)}) for ${p.student?.fullName || p.studentName || 'Student'}?\n\nThis will permanently remove the payment from Fee Management, Fee Ledger, School Ledger & Parent Portal.`
+        if (!confirm(confirmMsg)) return
+
+        try {
+            const url = `/api/payments?id=${encodeURIComponent(p.id)}${isCollective ? '&deleteCollective=true' : ''}`
+            const res = await fetch(url, {
+                method: 'DELETE',
+                headers: { Authorization: `Bearer ${token}` },
+            })
+            const data = await res.json()
+            if (data.success) {
+                setToast(`🗑️ ${data.message || 'Receipt deleted successfully!'}`)
+                setTimeout(() => setToast(''), 5000)
+                fetchBulkReceipts(bulkModal.fromDate, bulkModal.tillDate, bulkModal.order)
+                fetchStudents()
+                if (selectedStudentForFees) {
+                    openInstallments(selectedStudentForFees)
+                }
+            } else {
+                alert(data.error || 'Failed to delete receipt')
+            }
+        } catch {
+            alert('Network error while deleting receipt')
+        }
     }
     const [feesLoading, setFeesLoading] = useState(false)
     const [paymentMode, setPaymentMode] = useState('CASH')
@@ -1612,6 +1646,7 @@ export default function FeesPage() {
                                             <th style={{ padding: '8px 6px' }}>Class</th>
                                             <th style={{ padding: '8px 6px' }}>Mode</th>
                                             <th style={{ padding: '8px 6px', textAlign: 'right' }}>Amount</th>
+                                            <th style={{ padding: '8px 6px', textAlign: 'center' }}>Actions</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -1627,6 +1662,41 @@ export default function FeesPage() {
                                                 <td style={{ padding: '8px 6px' }}>{p.student?.course?.name || '—'}</td>
                                                 <td style={{ padding: '8px 6px' }}>{p.mode}</td>
                                                 <td style={{ padding: '8px 6px', textAlign: 'right', fontWeight: '700', color: '#10b981' }}>{formatCurrency(p.amount)}</td>
+                                                <td style={{ padding: '8px 6px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                                                    <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => generateReceiptPDF({
+                                                                receipt: { receiptNo: p.receiptNo, amount: p.amount, mode: p.mode, createdAt: p.createdAt },
+                                                                student: {
+                                                                    fullName: p.student?.fullName || p.studentName || 'Student',
+                                                                    scholarNo: p.student?.scholarNo || p.student?.studentId || '',
+                                                                    studentId: p.student?.studentId || '',
+                                                                    courseName: p.student?.course?.name || '',
+                                                                    fatherName: p.student?.fatherName || '',
+                                                                    phone: p.student?.phone || '',
+                                                                    parentPhone: p.student?.parentPhone || '',
+                                                                },
+                                                                tenant,
+                                                                installmentLabel: p.fee?.notes || p.notes || 'Fee Deposit',
+                                                            })}
+                                                            title="Print Single Receipt"
+                                                            style={{ background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(99,102,241,0.3)', color: '#818cf8', borderRadius: '6px', padding: '4px 8px', fontSize: '11px', fontWeight: '700', cursor: 'pointer' }}
+                                                        >
+                                                            🖨️
+                                                        </button>
+                                                        {user?.role === 'SUPER_ADMIN' && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleDeleteReceipt(p)}
+                                                                title="Delete Wrong Receipt"
+                                                                style={{ background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.35)', color: '#ef4444', borderRadius: '6px', padding: '4px 8px', fontSize: '11px', fontWeight: '700', cursor: 'pointer' }}
+                                                            >
+                                                                🗑️ Delete
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                </td>
                                             </tr>
                                         ))}
                                     </tbody>

@@ -35,6 +35,11 @@ export async function GET(req: NextRequest) {
                         registrationCode: true,
                         diseCode: true,
                         themeColor: true,
+                        logo: true,
+                        address: true,
+                        phone: true,
+                        email: true,
+                        directorSign: true,
                     }
                 }
             },
@@ -84,6 +89,11 @@ export async function POST(req: NextRequest) {
                         registrationCode: true,
                         diseCode: true,
                         themeColor: true,
+                        logo: true,
+                        address: true,
+                        phone: true,
+                        email: true,
+                        directorSign: true,
                     }
                 }
             }
@@ -129,6 +139,11 @@ export async function POST(req: NextRequest) {
                 registrationCode: targetUser.tenant.registrationCode,
                 diseCode: targetUser.tenant.diseCode,
                 themeColor: targetUser.tenant.themeColor,
+                logo: targetUser.tenant.logo,
+                address: targetUser.tenant.address,
+                phone: targetUser.tenant.phone,
+                email: targetUser.tenant.email,
+                directorSign: targetUser.tenant.directorSign,
             },
             subscription: subscription ? {
                 plan: subscription.plan,

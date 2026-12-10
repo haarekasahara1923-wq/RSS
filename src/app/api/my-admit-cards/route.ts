@@ -56,7 +56,9 @@ export async function GET(req: NextRequest) {
                         logo: true,
                         address: true,
                         phone: true,
-                        email: true
+                        email: true,
+                        schoolCode: true,
+                        directorSign: true,
                     }
                 }
             },

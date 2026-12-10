@@ -186,10 +186,12 @@ function generateAdmitCardsPrintHTML(eventDetails: any, tenant: any, singleCard?
     `)
   }
 
+  const origin = typeof window !== 'undefined' ? window.location.origin : ''
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
+${origin ? `<base href="${origin}/"/>` : ''}
 <title>Admit Cards – ${eventDetails.examName}</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');

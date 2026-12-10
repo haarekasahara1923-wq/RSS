@@ -64,10 +64,12 @@ function generateTimeTablePDF(event: any, tenant: any) {
     </tr>`
   ).join('')
 
+  const origin = typeof window !== 'undefined' ? window.location.origin : ''
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
+${origin ? `<base href="${origin}/"/>` : ''}
 <title>Exam Time Table – ${event.examName}</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
