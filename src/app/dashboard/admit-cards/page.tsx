@@ -36,7 +36,7 @@ function computeDuration(start: string, end: string): string {
 
 // ── Printable Admit Card HTML Generator ──────────────────────────────────────
 // Format: 2 Students per A4 Page (Top Half A4 = Student 1 Admit Card + Timetable, Bottom Half A4 = Student 2 Admit Card + Timetable)
-function generateAdmitCardsPrintHTML(eventDetails: any, tenant: any, singleCard?: any) {
+function generateAdmitCardsPrintHTML(eventDetails: any, tenant: any, singleCard?: any, selectedIds?: string[]) {
   const schoolName = tenant?.name || 'RSS Public School'
   const schoolLogo = tenant?.logo || ''
   const schoolAddress = tenant?.address || ''
@@ -45,7 +45,12 @@ function generateAdmitCardsPrintHTML(eventDetails: any, tenant: any, singleCard?
   const schoolCode = tenant?.schoolCode || ''
   const directorSign = tenant?.directorSign || '/signature.png'
 
-  const cardsToPrint = singleCard ? [singleCard] : (eventDetails.admitCards || [])
+  const allCards = eventDetails.admitCards || []
+  const cardsToPrint = singleCard
+    ? [singleCard]
+    : Array.isArray(selectedIds)
+      ? allCards.filter((c: any) => selectedIds.includes(c.id))
+      : allCards
   const timeTable = Array.isArray(eventDetails.timeTable) ? eventDetails.timeTable : []
   const isDenseTT = timeTable.length > 6
 
@@ -326,8 +331,8 @@ html,body{font-family:'Inter',sans-serif;background:#f1f5f9;margin:0;padding:0;c
 </html>`
 }
 
-function printCardsWindow(eventDetails: any, tenant: any, singleCard?: any) {
-  const html = generateAdmitCardsPrintHTML(eventDetails, tenant, singleCard)
+function printCardsWindow(eventDetails: any, tenant: any, singleCard?: any, selectedIds?: string[]) {
+  const html = generateAdmitCardsPrintHTML(eventDetails, tenant, singleCard, selectedIds)
   const win = window.open('', '_blank', 'width=950,height=750')
   if (!win) {
     alert('Please allow popups to print/download Admit Cards.')
@@ -353,6 +358,7 @@ function DashboardAdmitCardsContent() {
   const [eventDetails, setEventDetails] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [modalLoading, setModalLoading] = useState(false)
+  const [selectedPrintIds, setSelectedPrintIds] = useState<string[]>([])
   const [showGenerateForm, setShowGenerateForm] = useState(false)
   const [searchStudent, setSearchStudent] = useState('')
   const [toast, setToast] = useState('')
@@ -485,18 +491,29 @@ function DashboardAdmitCardsContent() {
     setGenerating(false)
   }
 
-  const openEvent = async (e: any) => {
+  const openEvent = async (e: any, preserveSelection = false) => {
     setViewEvent(e)
     setEditingAttachedTT(false)
     setModalLoading(true)
     try {
       const res = await fetch(`/api/admit-cards/${e.id}`, { headers })
       const data = await res.json()
-      if (data.success) setEventDetails(data.data)
+      if (data.success) {
+        setEventDetails(data.data)
+        if (!preserveSelection) {
+          setSelectedPrintIds((data.data?.admitCards || []).map((c: any) => c.id))
+        }
+      }
     } catch (err) {
       console.error(err)
     }
     setModalLoading(false)
+  }
+
+  const togglePrintId = (cardId: string) => {
+    setSelectedPrintIds(prev =>
+      prev.includes(cardId) ? prev.filter(id => id !== cardId) : [...prev, cardId]
+    )
   }
 
   const handleAction = async (action: string, studentIds: string[]) => {
@@ -510,7 +527,7 @@ function DashboardAdmitCardsContent() {
       const data = await res.json()
       if (data.success) {
         showToast(`✅ ${action.toUpperCase()} completed successfully`)
-        openEvent(viewEvent)
+        openEvent(viewEvent, true)
         fetchData()
       } else {
         showToast('❌ ' + (data.error || 'Failed to update status'))
@@ -1014,22 +1031,28 @@ function DashboardAdmitCardsContent() {
                 {eventDetails && (
                   <>
                     <button
-                      onClick={() => printCardsWindow(eventDetails, tenant)}
+                      onClick={() => {
+                        if (selectedPrintIds.length === 0) {
+                          showToast('⚠️ Please tick at least one student to print')
+                          return
+                        }
+                        printCardsWindow(eventDetails, tenant, undefined, selectedPrintIds)
+                      }}
                       style={{
-                        background: 'linear-gradient(135deg, #1e3a8a, #2563eb)',
+                        background: selectedPrintIds.length === 0 ? '#475569' : 'linear-gradient(135deg, #1e3a8a, #2563eb)',
                         color: 'white',
                         border: 'none',
                         padding: '8px 14px',
                         borderRadius: '10px',
                         fontSize: '12px',
                         fontWeight: '700',
-                        cursor: 'pointer',
+                        cursor: selectedPrintIds.length === 0 ? 'not-allowed' : 'pointer',
                         display: 'flex',
                         alignItems: 'center',
                         gap: '6px'
                       }}
                     >
-                      🖨️ Print All Cards
+                      🖨️ Print Selected ({selectedPrintIds.length}/{eventDetails.admitCards?.length || 0})
                     </button>
 
                     <button
@@ -1213,7 +1236,7 @@ function DashboardAdmitCardsContent() {
                     </div>
                   )}
 
-                  {/* Search Bar & Stats */}
+                  {/* Search Bar, Tick-for-Print Controls & Stats */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                     <input
                       type="text"
@@ -1223,8 +1246,39 @@ function DashboardAdmitCardsContent() {
                       className="input"
                       style={{ flex: 1, minWidth: '220px', padding: '10px 14px', borderRadius: '10px' }}
                     />
-                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: '600' }}>
-                      Showing {filteredStudents.length} of {eventDetails.admitCards?.length || 0} students
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <label style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        fontSize: '12px',
+                        fontWeight: '700',
+                        color: 'var(--text-primary)',
+                        background: 'var(--surface-2)',
+                        border: '1px solid var(--border)',
+                        padding: '7px 12px',
+                        borderRadius: '10px',
+                        cursor: 'pointer',
+                        userSelect: 'none'
+                      }}>
+                        <input
+                          type="checkbox"
+                          checked={filteredStudents.length > 0 && filteredStudents.every((c: any) => selectedPrintIds.includes(c.id))}
+                          onChange={e => {
+                            const visibleIds = filteredStudents.map((c: any) => c.id)
+                            if (e.target.checked) {
+                              setSelectedPrintIds(prev => Array.from(new Set([...prev, ...visibleIds])))
+                            } else {
+                              setSelectedPrintIds(prev => prev.filter(id => !visibleIds.includes(id)))
+                            }
+                          }}
+                          style={{ width: '15px', height: '15px', accentColor: '#2563eb', cursor: 'pointer' }}
+                        />
+                        Tick All for Print
+                      </label>
+                      <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: '600' }}>
+                        {selectedPrintIds.length}/{eventDetails.admitCards?.length || 0} ticked
+                      </div>
                     </div>
                   </div>
 
@@ -1235,23 +1289,33 @@ function DashboardAdmitCardsContent() {
                     ) : (
                       filteredStudents.map((card: any) => {
                         const status = getStatusBadge(card)
+                        const isChecked = selectedPrintIds.includes(card.id)
                         return (
                           <div
                             key={card.id}
                             style={{
                               background: 'var(--surface-2)',
-                              border: '1px solid var(--border)',
+                              border: isChecked ? '1px solid rgba(37,99,235,0.45)' : '1px solid var(--border)',
+                              opacity: isChecked ? 1 : 0.65,
                               padding: '12px 16px',
                               borderRadius: '14px',
                               display: 'flex',
                               justifyContent: 'space-between',
                               alignItems: 'center',
                               flexWrap: 'wrap',
-                              gap: '12px'
+                              gap: '12px',
+                              transition: 'opacity 0.15s, border-color 0.15s'
                             }}
                           >
-                            {/* Student Profile Info */}
+                            {/* Tick-for-Print Checkbox & Student Profile Info */}
                             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={() => togglePrintId(card.id)}
+                                title={isChecked ? 'Ticked for Print (Click to untick)' : 'Unticked (Click to include in Print)'}
+                                style={{ width: '18px', height: '18px', accentColor: '#2563eb', cursor: 'pointer', flexShrink: 0 }}
+                              />
                               <div style={{
                                 width: '44px',
                                 height: '44px',
