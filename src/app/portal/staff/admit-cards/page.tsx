@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
 import DateInput from '@/components/DateInput'
+import { downloadRollListPDF, downloadRollListDOCX } from '@/lib/admitCardRollList'
 
 export default function StaffAdmitCards() {
     const { token, tenant } = useAuth()
@@ -22,6 +23,7 @@ export default function StaffAdmitCards() {
     const [viewEvent, setViewEvent] = useState<any>(null)
     const [eventDetails, setEventDetails] = useState<any>(null)
     const [classStudentCount, setClassStudentCount] = useState<number | null>(null)
+    const [selectedPrintIds, setSelectedPrintIds] = useState<string[]>([])
 
     useEffect(() => {
         if (!token) return
@@ -101,11 +103,16 @@ export default function StaffAdmitCards() {
         setLoading(false)
     }
 
-    const openEvent = async (e: any) => {
+    const openEvent = async (e: any, preserveSelection = false) => {
         setViewEvent(e)
         const res = await fetch(`/api/admit-cards/${e.id}`, { headers: { Authorization: `Bearer ${token}` } })
         const data = await res.json()
-        if (data.success) setEventDetails(data.data)
+        if (data.success) {
+            setEventDetails(data.data)
+            if (!preserveSelection) {
+                setSelectedPrintIds((data.data?.admitCards || []).map((c: any) => c.id))
+            }
+        }
     }
 
     const handleAction = async (action: string, studentId: string) => {
@@ -117,7 +124,7 @@ export default function StaffAdmitCards() {
             })
             const data = await res.json()
             if (data.success) {
-                openEvent(viewEvent)
+                openEvent(viewEvent, true)
             } else {
                 alert(data.error || 'Failed to update')
             }
@@ -330,11 +337,19 @@ export default function StaffAdmitCards() {
                                 }
                             }} style={{ background: '#3b82f6', color: 'white', padding: '8px 16px', borderRadius: '8px', border: 'none', fontWeight: 'bold', cursor: 'pointer' }}>📄 Download Time Table</button>
 
+                            <button onClick={() => downloadRollListPDF(eventDetails, tenant)} style={{ background: '#d97706', color: 'white', padding: '8px 12px', borderRadius: '8px', border: 'none', fontWeight: 'bold', cursor: 'pointer' }}>📄 Roll List (PDF)</button>
+                            <button onClick={() => downloadRollListDOCX(eventDetails, tenant)} style={{ background: '#0284c7', color: 'white', padding: '8px 12px', borderRadius: '8px', border: 'none', fontWeight: 'bold', cursor: 'pointer' }}>📝 Roll List (DOCX)</button>
+
                             <button onClick={() => {
+                                const cardsToPrint = (eventDetails.admitCards || []).filter((c: any) => selectedPrintIds.includes(c.id))
+                                if (cardsToPrint.length === 0) {
+                                    alert('Please tick at least one student to print')
+                                    return
+                                }
                                 const schoolName = tenant?.name || 'RSS Public School';
                                 const schoolLogo = tenant?.logo || '';
                                 const schoolAddress = tenant?.address || '';
-                                const cardsHtml = eventDetails.admitCards.map((card: any) => `
+                                const cardsHtml = cardsToPrint.map((card: any) => `
                                     <div class="admit-card-page">
                                         <div class="card-border">
                                             <div class="header">
@@ -351,7 +366,7 @@ export default function StaffAdmitCards() {
                                             <div class="student-info">
                                                 <div class="student-details">
                                                     <div><strong>Student Name:</strong> ${card.student.fullName}</div>
-                                                    <div><strong>Scholar / Roll No:</strong> ${card.student.scholarNo || 'N/A'}</div>
+                                                    <div><strong>Roll No:</strong> ${card.rollNo || card.student.scholarNo || 'N/A'}</div>
                                                     <div><strong>Father's Name:</strong> ${card.student.fatherName || 'N/A'}</div>
                                                     <div><strong>Class & Batch:</strong> ${eventDetails.course.name} - ${eventDetails.batch.name}</div>
                                                     <div><strong>Date of Birth:</strong> ${card.student.dob ? new Date(card.student.dob).toLocaleDateString('en-IN') : 'N/A'}</div>
@@ -439,7 +454,7 @@ export default function StaffAdmitCards() {
                                     win.document.write(html);
                                     win.document.close();
                                 }
-                            }} style={{ background: '#8b5cf6', color: 'white', padding: '8px 16px', borderRadius: '8px', border: 'none', fontWeight: 'bold', cursor: 'pointer' }}>🖨️ Print All Cards</button>
+                            }} style={{ background: '#8b5cf6', color: 'white', padding: '8px 16px', borderRadius: '8px', border: 'none', fontWeight: 'bold', cursor: 'pointer' }}>🖨️ Print Selected ({selectedPrintIds.length}/{eventDetails.admitCards?.length || 0})</button>
 
                             <button onClick={publishAllEligible} style={{ background: '#10b981', color: 'white', padding: '8px 16px', borderRadius: '8px', border: 'none', fontWeight: 'bold', cursor: 'pointer' }}>🚀 Publish All</button>
                         </div>
@@ -482,10 +497,35 @@ export default function StaffAdmitCards() {
                         </div>
                     )}
 
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'white', fontSize: '13px', fontWeight: 'bold', cursor: 'pointer' }}>
+                            <input
+                                type="checkbox"
+                                checked={(eventDetails.admitCards || []).length > 0 && (eventDetails.admitCards || []).every((c: any) => selectedPrintIds.includes(c.id))}
+                                onChange={(e) => {
+                                    if (e.target.checked) {
+                                        setSelectedPrintIds((eventDetails.admitCards || []).map((c: any) => c.id))
+                                    } else {
+                                        setSelectedPrintIds([])
+                                    }
+                                }}
+                                style={{ width: '16px', height: '16px', accentColor: '#8b5cf6', cursor: 'pointer' }}
+                            />
+                            Tick All for Print ({selectedPrintIds.length}/{eventDetails.admitCards?.length || 0})
+                        </label>
+                    </div>
+
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                         {eventDetails.admitCards.map((card: any) => (
-                            <div key={card.id} style={{ background: '#1e293b', border: '1px solid #334155', padding: '16px', borderRadius: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                            <div key={card.id} style={{ background: '#1e293b', border: selectedPrintIds.includes(card.id) ? '1px solid #8b5cf6' : '1px solid #334155', opacity: selectedPrintIds.includes(card.id) ? 1 : 0.65, padding: '16px', borderRadius: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                    <input
+                                        type="checkbox"
+                                        checked={selectedPrintIds.includes(card.id)}
+                                        onChange={() => setSelectedPrintIds(prev => prev.includes(card.id) ? prev.filter(id => id !== card.id) : [...prev, card.id])}
+                                        title="Tick for Print"
+                                        style={{ width: '18px', height: '18px', accentColor: '#8b5cf6', cursor: 'pointer', flexShrink: 0 }}
+                                    />
                                     <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: '#334155', overflow: 'hidden' }}>
                                         {card.student.photo ? <img src={card.student.photo} alt={card.student.fullName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white' }}>{card.student.fullName.charAt(0)}</div>}
                                     </div>

@@ -42,6 +42,8 @@ export async function GET(req: NextRequest) {
                         fatherName: true,
                         phone: true,
                         parentPhone: true,
+                        totalFee: true,
+                        paidFee: true,
                         course: { select: { name: true } },
                     }
                 },

@@ -8,6 +8,7 @@ import SubjectScheduleBuilder, { TimeTableRow } from '@/components/SubjectSchedu
 import DateInput from '@/components/DateInput'
 import { getGroupSubjects } from '@/lib/classGroups'
 import { formatRollNoPreview } from '@/lib/rollNumber'
+import { downloadRollListPDF, downloadRollListDOCX } from '@/lib/admitCardRollList'
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 function fmtDate(d: string) {
@@ -391,6 +392,14 @@ function DashboardAdmitCardsContent() {
     fetchCourses()
     fetchBatches()
   }, [token])
+
+  useEffect(() => {
+    if (eventDetails?.admitCards) {
+      setSelectedPrintIds((prev) =>
+        prev.length === 0 ? eventDetails.admitCards.map((c: any) => c.id) : prev
+      )
+    }
+  }, [eventDetails?.id])
 
   useEffect(() => {
     if (eventIdParam && events.length > 0 && !viewEvent) {
@@ -1030,6 +1039,46 @@ function DashboardAdmitCardsContent() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                 {eventDetails && (
                   <>
+                    <button
+                      onClick={() => downloadRollListPDF(eventDetails, tenant)}
+                      style={{
+                        background: 'rgba(245,158,11,0.16)',
+                        color: '#fbbf24',
+                        border: '1px solid rgba(245,158,11,0.4)',
+                        padding: '8px 12px',
+                        borderRadius: '10px',
+                        fontSize: '12px',
+                        fontWeight: '700',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '5px'
+                      }}
+                      title="Download Class-wise Student Roll List (PDF)"
+                    >
+                      📄 Roll List (PDF)
+                    </button>
+
+                    <button
+                      onClick={() => downloadRollListDOCX(eventDetails, tenant)}
+                      style={{
+                        background: 'rgba(14,165,233,0.16)',
+                        color: '#38bdf8',
+                        border: '1px solid rgba(14,165,233,0.4)',
+                        padding: '8px 12px',
+                        borderRadius: '10px',
+                        fontSize: '12px',
+                        fontWeight: '700',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '5px'
+                      }}
+                      title="Download Class-wise Student Roll List (Word DOCX)"
+                    >
+                      📝 Roll List (DOCX)
+                    </button>
+
                     <button
                       onClick={() => {
                         if (selectedPrintIds.length === 0) {

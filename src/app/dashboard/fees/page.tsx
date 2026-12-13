@@ -140,6 +140,7 @@ export default function FeesPage() {
                 parentPhone: p.student?.parentPhone || '',
             },
             installmentLabel: p.fee?.notes || p.notes || 'Fee Deposit',
+            remainingFee: typeof p.student?.totalFee === 'number' ? Math.max(0, p.student.totalFee - (p.student.paidFee || 0)) : undefined,
         }))
 
         generateBulkReceiptsPDF({
@@ -382,11 +383,14 @@ export default function FeesPage() {
                     setTimeout(() => setToast(''), 4000)
 
                     // Generate PDF receipt (Office Copy + Parent Copy on 1 A4 page)
+                    const depositAmt = parseFloat(amount)
+                    const remainingAfter = Math.max(0, (selectedStudentForFees?.totalFee || 0) - ((selectedStudentForFees?.paidFee || 0) + depositAmt))
                     generateReceiptPDF({
-                        receipt: { ...data.data, amount: parseFloat(amount) },
+                        receipt: { ...data.data, amount: depositAmt },
                         student: selectedStudentForFees!,
                         tenant,
                         installmentLabel: fee.notes || 'Fee Installment',
+                        remainingFee: remainingAfter,
                         win: printWindow
                     })
 
@@ -1679,6 +1683,7 @@ export default function FeesPage() {
                                                                 },
                                                                 tenant,
                                                                 installmentLabel: p.fee?.notes || p.notes || 'Fee Deposit',
+                                                                remainingFee: typeof p.student?.totalFee === 'number' ? Math.max(0, p.student.totalFee - (p.student.paidFee || 0)) : undefined,
                                                             })}
                                                             title="Print Single Receipt"
                                                             style={{ background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(99,102,241,0.3)', color: '#818cf8', borderRadius: '6px', padding: '4px 8px', fontSize: '11px', fontWeight: '700', cursor: 'pointer' }}

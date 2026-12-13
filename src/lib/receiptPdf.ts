@@ -33,6 +33,7 @@ export interface ReceiptOptions {
   installmentLabel?: string
   distributions?: any[]
   isCollective?: boolean
+  remainingFee?: number
   win?: Window | null
 }
 
@@ -42,6 +43,7 @@ export interface BulkReceiptItem {
   installmentLabel?: string
   distributions?: any[]
   isCollective?: boolean
+  remainingFee?: number
 }
 
 export interface BulkReceiptsOptions {
@@ -52,7 +54,7 @@ export interface BulkReceiptsOptions {
 }
 
 function buildReceiptPageMarkup(opts: Omit<ReceiptOptions, 'win'> & { isBulk?: boolean }): string {
-  const { receipt, student, tenant, installmentLabel = 'Fee Installment', distributions, isCollective, isBulk } = opts
+  const { receipt, student, tenant, installmentLabel = 'Fee Installment', distributions, isCollective, remainingFee, isBulk } = opts
   const schoolName = tenant?.name || process.env.NEXT_PUBLIC_SCHOOL_NAME || 'RSS Public School'
   const schoolAddress = tenant?.address || process.env.NEXT_PUBLIC_SCHOOL_ADDRESS || 'Ayodhya Nagari, AB Road, Gol Pahadiya, Lashkar, Gwalior (MP)'
   const schoolPhone = tenant?.phone || process.env.NEXT_PUBLIC_SCHOOL_PHONE || '917489315077'
@@ -129,6 +131,15 @@ function buildReceiptPageMarkup(opts: Omit<ReceiptOptions, 'win'> & { isBulk?: b
           </tr>
         `
 
+    const resolvedRemaining: number | null =
+      remainingFee !== undefined && remainingFee !== null
+        ? Math.max(0, Number(remainingFee))
+        : student?.remainingFee !== undefined && student?.remainingFee !== null
+          ? Math.max(0, Number(student.remainingFee))
+          : typeof student?.totalFee === 'number' && typeof student?.paidFee === 'number'
+            ? Math.max(0, student.totalFee - student.paidFee)
+            : null
+
     const tableFooter = hasDistributions
       ? `<tr>
           <td colspan="4" style="padding:4px 6px;font-size:13.5px;font-weight:700;text-align:right;">
@@ -148,7 +159,18 @@ function buildReceiptPageMarkup(opts: Omit<ReceiptOptions, 'win'> & { isBulk?: b
           <td style="padding:4px 6px;font-size:15px;font-weight:900;color:#059669;text-align:right;">
             ₹${paidAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
           </td>
+        </tr>${
+          resolvedRemaining !== null
+            ? `<tr>
+          <td colspan="4" style="padding:3px 6px;font-size:13px;font-weight:700;text-align:right;background:#fffbeb;color:#92400e;">
+            Remaining Fee Due:
+          </td>
+          <td style="padding:3px 6px;font-size:14px;font-weight:900;text-align:right;background:#fffbeb;color:${resolvedRemaining > 0 ? '#dc2626' : '#059669'};">
+            ₹${resolvedRemaining.toLocaleString('en-IN', { minimumFractionDigits: 2 })}${resolvedRemaining === 0 ? ' (Cleared)' : ''}
+          </td>
         </tr>`
+            : ''
+        }`
 
     return `
     <div class="receipt-card">
@@ -608,6 +630,7 @@ export function generateBulkReceiptsPDF(opts: BulkReceiptsOptions) {
         installmentLabel: item.installmentLabel,
         distributions: item.distributions,
         isCollective: item.isCollective,
+        remainingFee: item.remainingFee,
         isBulk: true,
       })
     )
