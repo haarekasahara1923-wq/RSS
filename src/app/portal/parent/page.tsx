@@ -92,6 +92,13 @@ export default function ParentHome() {
             <div style={{ fontSize: '18px', fontWeight: '800', color: '#10b981', marginTop: '2px' }}>View</div>
           </div>
         </Link>
+        <Link href="/portal/parent/marksheets" style={{ textDecoration: 'none' }}>
+          <div style={{ background: '#1e293b', border: '1px solid #334155', borderRadius: '14px', padding: '14px 8px', textAlign: 'center' }}>
+            <div style={{ fontSize: '26px', marginBottom: '6px' }}>🎓</div>
+            <div style={{ fontSize: '12px', fontWeight: '600', color: 'white' }}>Marksheets</div>
+            <div style={{ fontSize: '18px', fontWeight: '800', color: '#a78bfa', marginTop: '2px' }}>PDF</div>
+          </div>
+        </Link>
         <Link href="/portal/parent/fees" style={{ textDecoration: 'none' }}>
           <div style={{ background: feeSummary && feeSummary.dueAmount > 0 ? 'rgba(239,68,68,0.1)' : '#1e293b', border: `1px solid ${feeSummary && feeSummary.dueAmount > 0 ? 'rgba(239,68,68,0.4)' : '#334155'}`, borderRadius: '14px', padding: '14px 8px', textAlign: 'center' }}>
             <div style={{ fontSize: '26px', marginBottom: '6px' }}>💳</div>

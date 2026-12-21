@@ -109,6 +109,7 @@ model Tenant {
   timeTables           TimeTable[]
   admitCardEvents      AdmitCardEvent[]
   admitCards           AdmitCard[]
+  marksheets           Marksheet[]
 }
 
 model Affiliate {
@@ -282,6 +283,7 @@ model Course {
   exams           Exam[]
   timeTables      TimeTable[]
   admitCardEvents AdmitCardEvent[]
+  marksheets      Marksheet[]
 
   @@index([tenantId])
 }
@@ -384,6 +386,7 @@ model Student {
   parentLinks         ParentProfile[]      @relation("ParentChildren")
   examResults         ExamResult[]
   admitCards          AdmitCard[]
+  marksheets          Marksheet[]
 
   @@index([tenantId])
   @@index([tenantId, fullName])
@@ -1191,5 +1194,30 @@ model AdmitCard {
 
   @@unique([eventId, studentId])
   @@index([tenantId])
+}
+
+model Marksheet {
+  id           String    @id @default(cuid())
+  tenantId     String
+  studentId    String
+  courseId     String
+  session      String    @default("2025-26")
+  templateType String
+  rollNo       String?
+  data         Json
+  isPublished  Boolean   @default(false)
+  publishDate  DateTime?
+  publishedAt  DateTime?
+  createdBy    String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  course  Course  @relation(fields: [courseId], references: [id])
+
+  @@unique([tenantId, studentId, session])
+  @@index([tenantId, courseId])
+  @@index([tenantId, isPublished])
 }
 
