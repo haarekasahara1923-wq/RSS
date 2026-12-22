@@ -48,6 +48,8 @@ export interface MarksheetSubjectRow {
   halfYearlyObtained?: number | ''
   halfYearlyGrade?: string
   annualMax?: number
+  annualTheory?: number | ''
+  annualPractical?: number | ''
   annualObtained?: number | ''
   annualGrade?: string
 }
@@ -163,6 +165,8 @@ export function createEmptyMarksheetData(
     halfYearlyObtained: '',
     halfYearlyGrade: '',
     annualMax: 100,
+    annualTheory: '',
+    annualPractical: '',
     annualObtained: '',
     annualGrade: '',
   }))
@@ -233,9 +237,12 @@ export function recalculateMarksheetData(
       next.halfYearlyMax = hMax
       next.halfYearlyGrade = hObt !== null ? computeGrade((hObt / hMax) * 100) : ''
 
-      const aMax = Number(next.annualMax) || 100
-      const aObt = toNum(next.annualObtained)
+      const aTh = toNum(next.annualTheory)
+      const aPr = toNum(next.annualPractical)
+      const aMax = aTh !== null || aPr !== null ? 100 : (Number(next.annualMax) || 100)
+      const aObt = aTh !== null || aPr !== null ? (aTh ?? 0) + (aPr ?? 0) : toNum(next.annualObtained)
       next.annualMax = aMax
+      next.annualObtained = aObt !== null ? aObt : ''
       next.annualGrade = aObt !== null ? computeGrade((aObt / aMax) * 100) : ''
     }
     return next
@@ -373,15 +380,15 @@ export function generateMarksheetPrintHTML(opts: {
     `
     : `
       <tr>
-        <th rowspan="2" style="width:19%;font-size:14px;color:#b91c1c;">SUBJECTS</th>
+        <th rowspan="2" style="width:18%;font-size:14px;color:#b91c1c;">SUBJECTS</th>
         <th colspan="3" style="color:#b91c1c;">QUARTERLY EXAM</th>
         <th colspan="3" style="color:#b91c1c;">HALF YEARLY EXAM</th>
-        <th colspan="3" style="color:#b91c1c;">ANNUAL EXAM</th>
+        <th colspan="4" style="color:#b91c1c;">ANNUAL EXAM</th>
       </tr>
       <tr>
         <th>MAX.<br/>Marks</th><th>Obtained<br/>Marks</th><th>GRADE</th>
         <th>MAX.<br/>Marks</th><th>Obtained<br/>Marks</th><th>GRADE</th>
-        <th>MAX.<br/>Marks</th><th>Obtained<br/>Marks</th><th>GRADE</th>
+        <th>Theory<br/>(80)</th><th>Practical/<br/>Project (20)</th><th>Total<br/>(100)</th><th>GRADE</th>
       </tr>
     `
 
@@ -415,7 +422,8 @@ export function generateMarksheetPrintHTML(opts: {
           <td>${s.halfYearlyMax ?? 100}</td>
           <td class="bold">${s.halfYearlyObtained ?? ''}</td>
           <td>${s.halfYearlyGrade || ''}</td>
-          <td>${s.annualMax ?? 100}</td>
+          <td>${s.annualTheory ?? ''}</td>
+          <td>${s.annualPractical ?? ''}</td>
           <td class="bold">${s.annualObtained ?? ''}</td>
           <td>${s.annualGrade || ''}</td>
         </tr>
@@ -441,7 +449,7 @@ export function generateMarksheetPrintHTML(opts: {
         <td class="bold" style="color:#b91c1c;">${data.summary.halfYearly.totalMax || ''}</td>
         <td class="bold">${data.summary.halfYearly.totalMax ? data.summary.halfYearly.totalObtained : ''}</td>
         <td></td>
-        <td class="bold" style="color:#b91c1c;">${data.summary.annual.totalMax || ''}</td>
+        <td colspan="2" class="bold" style="color:#b91c1c;">Max: ${data.summary.annual.totalMax || ''}</td>
         <td class="bold">${data.summary.annual.totalMax ? data.summary.annual.totalObtained : ''}</td>
         <td></td>
       </tr>
@@ -452,7 +460,7 @@ export function generateMarksheetPrintHTML(opts: {
       <td></td>
       <td colspan="3">GRADE</td>
       <td colspan="3">GRADE</td>
-      <td colspan="3">GRADE</td>
+      <td colspan="${isPrePrimary ? 3 : 4}">GRADE</td>
     </tr>
     ${(data.coScholastic || [])
       .map(
@@ -461,7 +469,7 @@ export function generateMarksheetPrintHTML(opts: {
         <td class="subj-name">${c.name}</td>
         <td></td><td></td><td class="bold">${c.quarterly || ''}</td>
         <td></td><td></td><td class="bold">${c.halfYearly || ''}</td>
-        <td></td><td></td><td class="bold">${c.annual || ''}</td>
+        ${isPrePrimary ? '<td></td><td></td>' : '<td></td><td></td><td></td>'}<td class="bold">${c.annual || ''}</td>
       </tr>
     `
       )
@@ -742,8 +750,9 @@ export async function downloadMarksheetDOCX(opts: {
           'HY Max',
           'HY Obt',
           'HY Grd',
-          'Ann Max',
-          'Ann Obt',
+          'Ann Th (80)',
+          'Ann Pr (20)',
+          'Ann Tot (100)',
           'Ann Grd',
         ].map((h) => makeCell(h, true, 'DBEAFE')),
       })
@@ -773,7 +782,8 @@ export async function downloadMarksheetDOCX(opts: {
             makeCell(String(s.halfYearlyMax ?? 100)),
             makeCell(String(s.halfYearlyObtained ?? ''), true),
             makeCell(String(s.halfYearlyGrade || '')),
-            makeCell(String(s.annualMax ?? 100)),
+            makeCell(String(s.annualTheory ?? '')),
+            makeCell(String(s.annualPractical ?? '')),
             makeCell(String(s.annualObtained ?? ''), true),
             makeCell(String(s.annualGrade || '')),
           ],

@@ -563,7 +563,7 @@ export default function MarksheetsPage() {
                       <th rowSpan={2} style={{ padding: '8px', border: '1px solid var(--border)', textAlign: 'left' }}>Subject</th>
                       <th colSpan={3} style={{ padding: '6px', border: '1px solid var(--border)', textAlign: 'center', color: '#f472b6' }}>Quarterly Exam</th>
                       <th colSpan={3} style={{ padding: '6px', border: '1px solid var(--border)', textAlign: 'center', color: '#38bdf8' }}>Half Yearly Exam</th>
-                      <th colSpan={3} style={{ padding: '6px', border: '1px solid var(--border)', textAlign: 'center', color: '#10b981' }}>Annual Exam</th>
+                      <th colSpan={4} style={{ padding: '6px', border: '1px solid var(--border)', textAlign: 'center', color: '#10b981' }}>Annual Exam (Theory 80 + Practical/Project 20)</th>
                     </tr>
                     <tr style={{ background: 'var(--surface-2)', fontSize: '11px' }}>
                       <th style={{ padding: '5px', border: '1px solid var(--border)' }}>Max</th>
@@ -572,8 +572,9 @@ export default function MarksheetsPage() {
                       <th style={{ padding: '5px', border: '1px solid var(--border)' }}>Max</th>
                       <th style={{ padding: '5px', border: '1px solid var(--border)' }}>Obtained</th>
                       <th style={{ padding: '5px', border: '1px solid var(--border)' }}>Grade</th>
-                      <th style={{ padding: '5px', border: '1px solid var(--border)' }}>Max</th>
-                      <th style={{ padding: '5px', border: '1px solid var(--border)' }}>Obtained</th>
+                      <th style={{ padding: '5px', border: '1px solid var(--border)' }}>Theory (80)</th>
+                      <th style={{ padding: '5px', border: '1px solid var(--border)' }}>Practical / Project (20)</th>
+                      <th style={{ padding: '5px', border: '1px solid var(--border)' }}>Total (100)</th>
                       <th style={{ padding: '5px', border: '1px solid var(--border)' }}>Grade</th>
                     </tr>
                   </>
@@ -624,11 +625,12 @@ export default function MarksheetsPage() {
                       </td>
                       <td style={{ padding: '6px', border: '1px solid var(--border)', textAlign: 'center', fontWeight: '800', color: '#a78bfa' }}>{row.halfYearlyGrade || '—'}</td>
                       <td style={{ padding: '4px', border: '1px solid var(--border)' }}>
-                        <input type="number" min={1} className="input" style={{ padding: '6px', textAlign: 'center' }} value={row.annualMax ?? 100} onChange={(e) => updateSubjectField(idx, 'annualMax', e.target.value)} />
+                        <input type="number" min={0} max={80} className="input" style={{ padding: '6px', textAlign: 'center' }} value={row.annualTheory ?? ''} onChange={(e) => updateSubjectField(idx, 'annualTheory', e.target.value)} />
                       </td>
                       <td style={{ padding: '4px', border: '1px solid var(--border)' }}>
-                        <input type="number" min={0} className="input" style={{ padding: '6px', textAlign: 'center' }} value={row.annualObtained ?? ''} onChange={(e) => updateSubjectField(idx, 'annualObtained', e.target.value)} />
+                        <input type="number" min={0} max={20} className="input" style={{ padding: '6px', textAlign: 'center' }} value={row.annualPractical ?? ''} onChange={(e) => updateSubjectField(idx, 'annualPractical', e.target.value)} />
                       </td>
+                      <td style={{ padding: '6px', border: '1px solid var(--border)', textAlign: 'center', fontWeight: '800', color: '#10b981' }}>{row.annualObtained === '' ? '—' : row.annualObtained}</td>
                       <td style={{ padding: '6px', border: '1px solid var(--border)', textAlign: 'center', fontWeight: '800', color: '#a78bfa' }}>{row.annualGrade || '—'}</td>
                     </tr>
                   )
