@@ -54,6 +54,7 @@ const navItems = [
     },
     {
         group: 'SETTINGS', items: [
+            { href: '/dashboard/session-backup', icon: '💾', label: 'Session Backup' },
             { href: '/dashboard/profile', icon: '🏢', label: 'School Profile' },
         ]
     },
@@ -601,7 +602,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
     const [sidebarOpen, setSidebarOpen] = useState(false)
     const [aiModalOpen, setAiModalOpen] = useState(false)
     const [quickActionsOpen, setQuickActionsOpen] = useState(false)
-    const { user, isLoading, logout } = useAuth()
+    const { user, token, isLoading, logout } = useAuth()
     const router = useRouter()
     const pathname = usePathname()
 
@@ -610,6 +611,14 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
             router.push('/login')
         }
     }, [user, isLoading, router, pathname])
+
+    useEffect(() => {
+        if (user?.role === 'SUPER_ADMIN' && token) {
+            fetch('/api/session-backup?autoCheck=1', {
+                headers: { Authorization: `Bearer ${token}` },
+            }).catch(() => {})
+        }
+    }, [user?.role, token])
 
     useEffect(() => {
         if (sidebarOpen || quickActionsOpen) {

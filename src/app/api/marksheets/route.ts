@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
     const sp = new URL(req.url).searchParams
     const courseId = sp.get('courseId')
     const studentId = sp.get('studentId')
-    const session = sp.get('session') || '2025-26'
+    const session = sp.get('session') || '2026-27'
 
     const where: any = { tenantId: user!.tenantId, session }
     if (courseId) where.courseId = courseId
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
   try {
     await ensureMarksheetTable()
     const body = await req.json()
-    const { studentId, courseId, session = '2025-26', templateType, rollNo, data, isPublished, publishDate } = body
+    const { studentId, courseId, session = '2026-27', templateType, rollNo, data, isPublished, publishDate } = body
 
     if (!studentId || !courseId || !templateType || !data) {
       return NextResponse.json({ error: 'studentId, courseId, templateType, and data are required' }, { status: 400 })

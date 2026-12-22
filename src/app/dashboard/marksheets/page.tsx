@@ -38,7 +38,7 @@ export default function MarksheetsPage() {
   const { token, user, tenant } = useAuth()
   const [courses, setCourses] = useState<any[]>([])
   const [selectedCourseId, setSelectedCourseId] = useState('')
-  const [session, setSession] = useState('2025-26')
+  const [session, setSession] = useState('2026-27')
   const [students, setStudents] = useState<any[]>([])
   const [marksheets, setMarksheets] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
@@ -339,9 +339,10 @@ export default function MarksheetsPage() {
         <div>
           <label className="label">Academic Session</label>
           <select className="input" value={session} onChange={(e) => setSession(e.target.value)}>
+            <option value="2026-27">2026-27 (Current)</option>
+            <option value="2027-28">2027-28</option>
+            <option value="2028-29">2028-29</option>
             <option value="2025-26">2025-26</option>
-            <option value="2026-27">2026-27</option>
-            <option value="2024-25">2024-25</option>
           </select>
         </div>
 
@@ -495,6 +496,14 @@ export default function MarksheetsPage() {
                 className="input"
                 value={formData.section}
                 onChange={(e) => setFormData({ ...formData, section: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="label">Date of Marksheet (Manual) *</label>
+              <DateInput
+                className="input"
+                value={formData.marksheetDate || ''}
+                onChange={(e) => setFormData({ ...formData, marksheetDate: e.target.value })}
               />
             </div>
             <div>

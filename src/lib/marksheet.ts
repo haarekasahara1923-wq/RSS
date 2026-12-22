@@ -83,6 +83,7 @@ export interface MarksheetData {
   }
   promotedTo: string
   reopenDate: string
+  marksheetDate?: string
 }
 
 export function resolveMarksheetTemplateType(course: {
@@ -141,7 +142,8 @@ export function createEmptyMarksheetData(
   templateType: MarksheetTemplateType,
   rollNo = '',
   section = 'A',
-  session = '2025-26'
+  session = '2026-27',
+  marksheetDate = ''
 ): MarksheetData {
   const subjects: MarksheetSubjectRow[] = subjectsList.map((subject) => ({
     subject,
@@ -190,6 +192,7 @@ export function createEmptyMarksheetData(
       },
       promotedTo: '',
       reopenDate: '',
+      marksheetDate,
     },
     templateType
   )
@@ -542,7 +545,7 @@ body{font-family:'Inter',sans-serif;background:#e2e8f0;color:#0f172a;padding:12p
         <div class="school-info">
           <div class="school-name">${schoolName}</div>
           <div class="school-sub">${schoolAddress}${schoolPhone ? ` • 📞 ${schoolPhone}` : ''}${schoolCode ? ` • Code: ${schoolCode}` : ''}</div>
-          <div class="session">Session-${data.session || '2025-26'}</div>
+          <div class="session">Session-${data.session || '2026-27'}</div>
           <div><span class="title-pill">MARK-SHEET</span></div>
         </div>
         <div style="width:68px;"></div>
@@ -647,6 +650,7 @@ body{font-family:'Inter',sans-serif;background:#e2e8f0;color:#0f172a;padding:12p
       <div class="congrats">Congratulation!</div>
       <div class="promo-row">
         <div>Promoted to class: <span style="text-decoration:underline;font-weight:800;color:#1e3a8a;">${data.promotedTo || '________'}</span></div>
+        <div>Date: <span style="text-decoration:underline;font-weight:800;color:#1e3a8a;">${data.marksheetDate ? fmtDobIN(data.marksheetDate) : '________'}</span></div>
         <div>School Will Reopen on: <span style="text-decoration:underline;font-weight:800;color:#1e3a8a;">${data.reopenDate ? fmtDobIN(data.reopenDate) : '________'}</span></div>
       </div>
 
@@ -804,7 +808,7 @@ export async function downloadMarksheetDOCX(opts: {
             spacing: { after: 120 },
             children: [
               new TextRun({
-                text: `MARK-SHEET (Session ${data.session || '2025-26'})`,
+                text: `MARK-SHEET (Session ${data.session || '2026-27'})`,
                 bold: true,
                 size: 24,
                 color: '1E3A8A',
@@ -839,7 +843,7 @@ export async function downloadMarksheetDOCX(opts: {
             spacing: { before: 200 },
             children: [
               new TextRun({
-                text: `Promoted to class: ${data.promotedTo || '________'}    |    School Will Reopen on: ${data.reopenDate ? fmtDobIN(data.reopenDate) : '________'}`,
+                text: `Promoted to class: ${data.promotedTo || '________'}    |    Date: ${data.marksheetDate ? fmtDobIN(data.marksheetDate) : '________'}    |    School Will Reopen on: ${data.reopenDate ? fmtDobIN(data.reopenDate) : '________'}`,
                 bold: true,
                 size: 20,
               }),

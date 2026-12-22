@@ -110,6 +110,7 @@ model Tenant {
   admitCardEvents      AdmitCardEvent[]
   admitCards           AdmitCard[]
   marksheets           Marksheet[]
+  sessionBackups       SessionBackup[]
 }
 
 model Affiliate {
@@ -1219,5 +1220,28 @@ model Marksheet {
   @@unique([tenantId, studentId, session])
   @@index([tenantId, courseId])
   @@index([tenantId, isPublished])
+}
+
+model SessionBackup {
+  id            String   @id @default(cuid())
+  tenantId      String
+  session       String
+  cutoffDate    DateTime
+  nextSession   String?
+  totalStudents Int      @default(0)
+  promotedCount Int      @default(0)
+  passedCount   Int      @default(0)
+  totalFee      Float    @default(0)
+  paidFee       Float    @default(0)
+  pendingFee    Float    @default(0)
+  data          Json
+  createdBy     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, session])
+  @@index([tenantId])
 }
 
