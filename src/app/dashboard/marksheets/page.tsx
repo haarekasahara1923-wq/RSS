@@ -9,16 +9,18 @@ import {
   downloadMarksheetDOCX,
   MarksheetData,
   MarksheetTemplateType,
+  mergeCoScholasticRows,
   openMarksheetPrintWindow,
   recalculateMarksheetData,
   resolveMarksheetTemplateType,
+  splitCourseSubjects,
 } from '@/lib/marksheet'
 
 const GRADE_OPTIONS = ['A+', 'A', 'B+', 'B', 'C+', 'C', 'D', 'E']
 
 const TEMPLATE_LABELS: Record<MarksheetTemplateType, { title: string; badge: string; color: string }> = {
   PRE_PRIMARY: {
-    title: 'Pre-Primary Mark-Sheet (Nursery / LKG / UKG — Written 75 + Oral 25)',
+    title: 'Pre-Primary Mark-Sheet (Nursery / LKG / UKG — Written 100 + Oral 100)',
     badge: 'Pre-Primary Template',
     color: '#ec4899',
   },
@@ -62,7 +64,7 @@ export default function MarksheetsPage() {
 
   useEffect(() => {
     if (!token) return
-    fetch('/api/courses', { headers })
+    fetch('/api/courses', { headers, cache: 'no-store' })
       .then((r) => r.json())
       .then((d) => {
         if (d.success) setCourses(d.data || [])
@@ -85,6 +87,11 @@ export default function MarksheetsPage() {
     const list = getGroupSubjects(courses, [selectedCourse.id])
     return list.length > 0 ? list : ['English', 'Hindi', 'Maths', 'E.V.S.']
   }, [courses, selectedCourse])
+
+  const { scoredSubjects, gradeOnlySubjects } = useMemo(
+    () => splitCourseSubjects(courseSubjects),
+    [courseSubjects]
+  )
 
   const fetchClassData = async (courseId: string, sess: string) => {
     if (!token || !courseId) return
@@ -135,10 +142,14 @@ export default function MarksheetsPage() {
 
     if (existing && existing.data) {
       const savedData: MarksheetData = existing.data
-      // Ensure any newly added course subjects also appear
-      const existingNames = new Set((savedData.subjects || []).map((s: any) => s.subject.toLowerCase()))
-      const missingRows = courseSubjects
-        .filter((subj) => !existingNames.has(subj.toLowerCase()))
+      const allowedSet = new Set(scoredSubjects.map((s) => s.trim().toLowerCase()))
+      // Keep only subjects that are STILL in the course's scored subjects (removes deleted ones like Science & moves Drawing/Project to Grade-only)
+      const keptRows = (savedData.subjects || []).filter((s: any) =>
+        allowedSet.has(String(s.subject || '').trim().toLowerCase())
+      )
+      const keptNames = new Set(keptRows.map((s: any) => String(s.subject || '').trim().toLowerCase()))
+      const missingRows = scoredSubjects
+        .filter((subj) => !keptNames.has(subj.trim().toLowerCase()))
         .map((subject) => ({
           subject,
           quarterlyWritten: '' as const,
@@ -157,6 +168,8 @@ export default function MarksheetsPage() {
           halfYearlyObtained: '' as const,
           halfYearlyGrade: '',
           annualMax: 100,
+          annualTheory: '' as const,
+          annualPractical: '' as const,
           annualObtained: '' as const,
           annualGrade: '',
         }))
@@ -165,7 +178,8 @@ export default function MarksheetsPage() {
           ...savedData,
           rollNo: savedData.rollNo || defaultRoll,
           section: savedData.section || section,
-          subjects: [...(savedData.subjects || []), ...missingRows],
+          subjects: [...keptRows, ...missingRows],
+          coScholastic: mergeCoScholasticRows(templateType, gradeOnlySubjects, savedData.coScholastic || []),
         },
         templateType
       )
@@ -546,15 +560,15 @@ export default function MarksheetsPage() {
                       <th colSpan={3} style={{ padding: '6px', border: '1px solid var(--border)', textAlign: 'center', color: '#10b981' }}>Annual Exam</th>
                     </tr>
                     <tr style={{ background: 'var(--surface-2)', fontSize: '11px' }}>
-                      <th style={{ padding: '5px', border: '1px solid var(--border)' }}>Written (75)</th>
-                      <th style={{ padding: '5px', border: '1px solid var(--border)' }}>Oral (25)</th>
-                      <th style={{ padding: '5px', border: '1px solid var(--border)' }}>Total (100)</th>
-                      <th style={{ padding: '5px', border: '1px solid var(--border)' }}>Written (75)</th>
-                      <th style={{ padding: '5px', border: '1px solid var(--border)' }}>Oral (25)</th>
-                      <th style={{ padding: '5px', border: '1px solid var(--border)' }}>Total (100)</th>
-                      <th style={{ padding: '5px', border: '1px solid var(--border)' }}>Written (75)</th>
-                      <th style={{ padding: '5px', border: '1px solid var(--border)' }}>Oral (25)</th>
-                      <th style={{ padding: '5px', border: '1px solid var(--border)' }}>Total (100)</th>
+                      <th style={{ padding: '5px', border: '1px solid var(--border)' }}>Written (100)</th>
+                      <th style={{ padding: '5px', border: '1px solid var(--border)' }}>Oral (100)</th>
+                      <th style={{ padding: '5px', border: '1px solid var(--border)' }}>Total (200)</th>
+                      <th style={{ padding: '5px', border: '1px solid var(--border)' }}>Written (100)</th>
+                      <th style={{ padding: '5px', border: '1px solid var(--border)' }}>Oral (100)</th>
+                      <th style={{ padding: '5px', border: '1px solid var(--border)' }}>Total (200)</th>
+                      <th style={{ padding: '5px', border: '1px solid var(--border)' }}>Written (100)</th>
+                      <th style={{ padding: '5px', border: '1px solid var(--border)' }}>Oral (100)</th>
+                      <th style={{ padding: '5px', border: '1px solid var(--border)' }}>Total (200)</th>
                     </tr>
                   </>
                 ) : (
@@ -586,24 +600,24 @@ export default function MarksheetsPage() {
                     <tr key={row.subject + idx}>
                       <td style={{ padding: '6px 8px', border: '1px solid var(--border)', fontWeight: '700' }}>{row.subject}</td>
                       <td style={{ padding: '4px', border: '1px solid var(--border)' }}>
-                        <input type="number" min={0} max={75} className="input" style={{ padding: '6px', textAlign: 'center' }} value={row.quarterlyWritten ?? ''} onChange={(e) => updateSubjectField(idx, 'quarterlyWritten', e.target.value)} />
+                        <input type="number" min={0} max={100} className="input" style={{ padding: '6px', textAlign: 'center' }} value={row.quarterlyWritten ?? ''} onChange={(e) => updateSubjectField(idx, 'quarterlyWritten', e.target.value)} />
                       </td>
                       <td style={{ padding: '4px', border: '1px solid var(--border)' }}>
-                        <input type="number" min={0} max={25} className="input" style={{ padding: '6px', textAlign: 'center' }} value={row.quarterlyOral ?? ''} onChange={(e) => updateSubjectField(idx, 'quarterlyOral', e.target.value)} />
+                        <input type="number" min={0} max={100} className="input" style={{ padding: '6px', textAlign: 'center' }} value={row.quarterlyOral ?? ''} onChange={(e) => updateSubjectField(idx, 'quarterlyOral', e.target.value)} />
                       </td>
                       <td style={{ padding: '6px', border: '1px solid var(--border)', textAlign: 'center', fontWeight: '800', color: '#10b981' }}>{row.quarterlyTotal ?? 0}</td>
                       <td style={{ padding: '4px', border: '1px solid var(--border)' }}>
-                        <input type="number" min={0} max={75} className="input" style={{ padding: '6px', textAlign: 'center' }} value={row.halfYearlyWritten ?? ''} onChange={(e) => updateSubjectField(idx, 'halfYearlyWritten', e.target.value)} />
+                        <input type="number" min={0} max={100} className="input" style={{ padding: '6px', textAlign: 'center' }} value={row.halfYearlyWritten ?? ''} onChange={(e) => updateSubjectField(idx, 'halfYearlyWritten', e.target.value)} />
                       </td>
                       <td style={{ padding: '4px', border: '1px solid var(--border)' }}>
-                        <input type="number" min={0} max={25} className="input" style={{ padding: '6px', textAlign: 'center' }} value={row.halfYearlyOral ?? ''} onChange={(e) => updateSubjectField(idx, 'halfYearlyOral', e.target.value)} />
+                        <input type="number" min={0} max={100} className="input" style={{ padding: '6px', textAlign: 'center' }} value={row.halfYearlyOral ?? ''} onChange={(e) => updateSubjectField(idx, 'halfYearlyOral', e.target.value)} />
                       </td>
                       <td style={{ padding: '6px', border: '1px solid var(--border)', textAlign: 'center', fontWeight: '800', color: '#10b981' }}>{row.halfYearlyTotal ?? 0}</td>
                       <td style={{ padding: '4px', border: '1px solid var(--border)' }}>
-                        <input type="number" min={0} max={75} className="input" style={{ padding: '6px', textAlign: 'center' }} value={row.annualWritten ?? ''} onChange={(e) => updateSubjectField(idx, 'annualWritten', e.target.value)} />
+                        <input type="number" min={0} max={100} className="input" style={{ padding: '6px', textAlign: 'center' }} value={row.annualWritten ?? ''} onChange={(e) => updateSubjectField(idx, 'annualWritten', e.target.value)} />
                       </td>
                       <td style={{ padding: '4px', border: '1px solid var(--border)' }}>
-                        <input type="number" min={0} max={25} className="input" style={{ padding: '6px', textAlign: 'center' }} value={row.annualOral ?? ''} onChange={(e) => updateSubjectField(idx, 'annualOral', e.target.value)} />
+                        <input type="number" min={0} max={100} className="input" style={{ padding: '6px', textAlign: 'center' }} value={row.annualOral ?? ''} onChange={(e) => updateSubjectField(idx, 'annualOral', e.target.value)} />
                       </td>
                       <td style={{ padding: '6px', border: '1px solid var(--border)', textAlign: 'center', fontWeight: '800', color: '#10b981' }}>{row.annualTotal ?? 0}</td>
                     </tr>

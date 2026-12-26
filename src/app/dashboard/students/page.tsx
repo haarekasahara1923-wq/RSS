@@ -2286,6 +2286,7 @@ export default function StudentsPage() {
                                         </div>
                                     </div>
                                     <div><label className="label">Scholar No.</label><input className="input" value={editForm.scholarNo || ''} onChange={e => setEditForm({...editForm, scholarNo: e.target.value})} /></div>
+                                    <div><label className="label">Admission Date</label><DateInput className="input" value={editForm.admissionDate ? new Date(editForm.admissionDate).toISOString().split('T')[0] : ''} onChange={e => setEditForm({...editForm, admissionDate: e.target.value})} /></div>
                                     <div><label className="label">Full Name</label><input className="input" value={editForm.fullName || ''} onChange={e => setEditForm({...editForm, fullName: e.target.value})} /></div>
                                     <div><label className="label">Phone</label><input className="input" value={editForm.phone || ''} onChange={e => setEditForm({...editForm, phone: e.target.value})} /></div>
                                     <div><label className="label">Parent Phone</label><input className="input" value={editForm.parentPhone || ''} onChange={e => setEditForm({...editForm, parentPhone: e.target.value})} /></div>

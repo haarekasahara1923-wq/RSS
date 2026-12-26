@@ -59,7 +59,7 @@ export async function PATCH(req: NextRequest) {
                 description,
                 duration,
                 fees: fees !== undefined ? parseFloat(fees) : undefined,
-                subjects: subjects ? subjects : undefined,
+                subjects: Array.isArray(subjects) ? subjects.map((s: any) => String(s).trim()).filter(Boolean) : undefined,
                 classGroup: classGroup !== undefined ? classGroup : undefined,
                 subjectGroup: subjectGroup !== undefined ? subjectGroup : undefined,
                 installmentCount: installmentCount !== undefined ? parseInt(installmentCount) : undefined

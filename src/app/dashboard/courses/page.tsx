@@ -62,7 +62,7 @@ export default function ClassesPage() {
         const res = await fetch('/api/courses', {
             method: isEdit ? 'PATCH' : 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ ...courseForm, subjects: courseForm.subjects.split(',').map(s => s.trim()) }),
+            body: JSON.stringify({ ...courseForm, subjects: courseForm.subjects.split(',').map(s => s.trim()).filter(Boolean) }),
         })
         const data = await res.json()
         setSaving(false)

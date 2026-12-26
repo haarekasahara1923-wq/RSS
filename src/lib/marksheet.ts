@@ -126,17 +126,65 @@ export function computeRemarks(pct: number, isPass: boolean): string {
   return 'Average Performance, Do work hard'
 }
 
-export function defaultCoScholasticRows(templateType: MarksheetTemplateType): CoScholasticRow[] {
-  const names =
+export function isGradeOnlySubject(subjectName: string): boolean {
+  return /\b(drawing|project)\b/i.test((subjectName || '').trim())
+}
+
+export function splitCourseSubjects(subjectsList: string[]): {
+  scoredSubjects: string[]
+  gradeOnlySubjects: string[]
+} {
+  const scoredSubjects: string[] = []
+  const gradeOnlySubjects: string[] = []
+  for (const raw of subjectsList) {
+    const s = String(raw).trim()
+    if (!s) continue
+    if (isGradeOnlySubject(s)) {
+      gradeOnlySubjects.push(s.toUpperCase())
+    } else {
+      scoredSubjects.push(s)
+    }
+  }
+  return { scoredSubjects, gradeOnlySubjects }
+}
+
+export function mergeCoScholasticRows(
+  templateType: MarksheetTemplateType,
+  gradeOnlySubjects: string[],
+  existing: CoScholasticRow[] = []
+): CoScholasticRow[] {
+  const baseNames =
     templateType === 'PRE_PRIMARY'
       ? ['DRAWING', 'DANCE', 'MUSIC']
       : ['COMPUTER', 'DRAWING', 'G.K.', 'MUSIC']
-  return names.map((name) => ({
-    name,
-    quarterly: 'A',
-    halfYearly: 'A',
-    annual: 'A',
-  }))
+
+  const orderedNames: string[] = []
+  const seen = new Set<string>()
+  for (const n of [...baseNames, ...gradeOnlySubjects]) {
+    const key = n.trim().toUpperCase()
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    orderedNames.push(key)
+  }
+
+  const existingMap: Record<string, CoScholasticRow> = {}
+  for (const row of existing) {
+    existingMap[row.name.trim().toUpperCase()] = row
+  }
+
+  return orderedNames.map(
+    (name) =>
+      existingMap[name] || {
+        name,
+        quarterly: 'A',
+        halfYearly: 'A',
+        annual: 'A',
+      }
+  )
+}
+
+export function defaultCoScholasticRows(templateType: MarksheetTemplateType): CoScholasticRow[] {
+  return mergeCoScholasticRows(templateType, [])
 }
 
 export function createEmptyMarksheetData(
@@ -147,7 +195,8 @@ export function createEmptyMarksheetData(
   session = '2026-27',
   marksheetDate = ''
 ): MarksheetData {
-  const subjects: MarksheetSubjectRow[] = subjectsList.map((subject) => ({
+  const { scoredSubjects, gradeOnlySubjects } = splitCourseSubjects(subjectsList)
+  const subjects: MarksheetSubjectRow[] = scoredSubjects.map((subject) => ({
     subject,
     quarterlyWritten: '',
     quarterlyOral: '',
@@ -188,7 +237,7 @@ export function createEmptyMarksheetData(
       rollNo,
       section,
       subjects,
-      coScholastic: defaultCoScholasticRows(templateType),
+      coScholastic: mergeCoScholasticRows(templateType, gradeOnlySubjects),
       summary: {
         quarterly: emptySummary(),
         halfYearly: emptySummary(),
@@ -262,9 +311,9 @@ export function recalculateMarksheetData(
         if (w !== null || o !== null) {
           filledCount++
           const tot = (w ?? 0) + (o ?? 0)
-          totalMax += 100
+          totalMax += 200
           totalObtained += tot
-          if (tot < 33) anyFailed = true
+          if ((tot / 200) * 100 < 33) anyFailed = true
         }
       } else {
         const maxVal = exam === 'quarterly' ? (s.quarterlyMax || 100) : exam === 'halfYearly' ? (s.halfYearlyMax || 100) : (s.annualMax || 100)
@@ -367,9 +416,9 @@ export function generateMarksheetPrintHTML(opts: {
         <th>Written</th><th>Oral</th><th>Total</th>
       </tr>
       <tr>
-        <th>75</th><th>25</th><th>100</th>
-        <th>75</th><th>25</th><th>100</th>
-        <th>75</th><th>25</th><th>100</th>
+        <th>100</th><th>100</th><th>200</th>
+        <th>100</th><th>100</th><th>200</th>
+        <th>100</th><th>100</th><th>200</th>
       </tr>
       <tr class="sub-band">
         <th></th>
@@ -729,15 +778,15 @@ export async function downloadMarksheetDOCX(opts: {
         tableHeader: true,
         children: [
           'Subject',
-          'Q-W (75)',
-          'Q-O (25)',
-          'Q-Tot',
-          'HY-W (75)',
-          'HY-O (25)',
-          'HY-Tot',
-          'Ann-W (75)',
-          'Ann-O (25)',
-          'Ann-Tot',
+          'Q-W (100)',
+          'Q-O (100)',
+          'Q-Tot (200)',
+          'HY-W (100)',
+          'HY-O (100)',
+          'HY-Tot (200)',
+          'Ann-W (100)',
+          'Ann-O (100)',
+          'Ann-Tot (200)',
         ].map((h) => makeCell(h, true, 'DBEAFE')),
       })
     : new TableRow({
