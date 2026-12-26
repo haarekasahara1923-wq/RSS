@@ -1,8 +1,7 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
-import { useAuth, useApi } from '@/contexts/AuthContext'
+import { useAuth } from '@/contexts/AuthContext'
 import DateInput from '@/components/DateInput'
-import html2pdf from 'html2pdf.js'
 
 export default function GenerateTCPage() {
     const { tenant, token, user, handleUnauthorized } = useAuth()
@@ -87,35 +86,42 @@ export default function GenerateTCPage() {
     }, [user])
 
     useEffect(() => {
-        if (selectedCourseId && selectedBatchId && token) {
-            setDebugInfo('Fetching students...');
-            fetch(`/api/students?courseId=${selectedCourseId}&batchId=${selectedBatchId}`, {
-                headers: { Authorization: `Bearer ${token}` },
-                cache: 'no-store'
-            }).then(r => {
-                if (r.status === 401) { handleUnauthorized(); throw new Error('Unauthorized'); }
-                if (!r.ok) throw new Error(`Students HTTP ${r.status}`);
-                return r.json();
-            }).then(res => {
-                if (res.success) {
-                    let filtered = res.data;
-                    const course = courses.find(c => c.id === selectedCourseId)
-                    const isHigherSec = course && (course.classGroup === 'Higher Sec' || course.classGroup === 'Seinor Hr Secondary' || course.name.includes('11') || course.name.includes('12'))
-                    if (isHigherSec && selectedSubjectGroup) {
-                        filtered = filtered.filter((s: any) => s.subjectGroup === selectedSubjectGroup)
-                    }
-                    setStudents(filtered)
-                    setSelectedStudentId('')
-                    setStudentData(null)
-                    setDebugInfo(`Students loaded: ${filtered.length}`);
-                } else {
-                    setErrorMsg(`Students Error: ${res.error}`);
-                }
-            }).catch(err => {
-                console.error(err);
-                setErrorMsg(`Students Network Error: ${err.message}`);
-            })
+        if (!selectedCourseId || !token) {
+            setStudents([])
+            setSelectedStudentId('')
+            setStudentData(null)
+            return
         }
+        setDebugInfo('Fetching students...');
+        const qs = selectedBatchId
+            ? `/api/students?courseId=${selectedCourseId}&batchId=${selectedBatchId}`
+            : `/api/students?courseId=${selectedCourseId}`
+        fetch(qs, {
+            headers: { Authorization: `Bearer ${token}` },
+            cache: 'no-store'
+        }).then(r => {
+            if (r.status === 401) { handleUnauthorized(); throw new Error('Unauthorized'); }
+            if (!r.ok) throw new Error(`Students HTTP ${r.status}`);
+            return r.json();
+        }).then(res => {
+            if (res.success) {
+                let filtered = res.data || [];
+                const course = courses.find(c => c.id === selectedCourseId)
+                const isHigherSec = course && (course.classGroup === 'Higher Sec' || course.classGroup === 'Seinor Hr Secondary' || course.name.includes('11') || course.name.includes('12'))
+                if (isHigherSec && selectedSubjectGroup) {
+                    filtered = filtered.filter((s: any) => s.subjectGroup === selectedSubjectGroup)
+                }
+                setStudents(filtered)
+                setSelectedStudentId('')
+                setStudentData(null)
+                setDebugInfo(`Students loaded: ${filtered.length}`);
+            } else {
+                setErrorMsg(`Students Error: ${res.error}`);
+            }
+        }).catch(err => {
+            console.error(err);
+            setErrorMsg(`Students Network Error: ${err.message}`);
+        })
     }, [selectedCourseId, selectedBatchId, selectedSubjectGroup, token, courses])
 
     useEffect(() => {
@@ -154,6 +160,7 @@ export default function GenerateTCPage() {
                 html2canvas: { scale: 2 },
                 jsPDF: { unit: 'mm' as const, format: 'a4' as const, orientation: 'portrait' as const }
             }
+            const html2pdf = (await import('html2pdf.js')).default
             html2pdf().set(opt).from(element).save()
         } catch (err) {
             alert('Network error')
@@ -214,15 +221,24 @@ export default function GenerateTCPage() {
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
                     <div>
                         <label className="label">Class</label>
-                        <select className="input" value={selectedCourseId} onChange={e => setSelectedCourseId(e.target.value)}>
+                        <select
+                            className="input"
+                            value={selectedCourseId}
+                            onChange={e => {
+                                const cid = e.target.value
+                                setSelectedCourseId(cid)
+                                setSelectedBatchId('')
+                                setSelectedSubjectGroup('')
+                            }}
+                        >
                             <option value="">Select Class</option>
                             {courses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                         </select>
                     </div>
                     <div>
-                        <label className="label">Batch</label>
+                        <label className="label">Batch (Optional)</label>
                         <select className="input" value={selectedBatchId} onChange={e => setSelectedBatchId(e.target.value)}>
-                            <option value="">Select Batch</option>
+                            <option value="">All Batches</option>
                             {batches.filter(b => b.courseId === selectedCourseId).map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
                         </select>
                     </div>
